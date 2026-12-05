@@ -70,6 +70,7 @@ async function loadBudgetCategoryDetail(silent=false){
     return;
   }
   const currentRequest=++budgetDetailRequest;
+  budgetDetailLastFetch=Date.now();
   if(!silent)$("#budgetCategoryDetailStatus").textContent="Caricamento delle spese del periodo…";
   try{
     const data=await rpc("shopping_expenses_report",{
