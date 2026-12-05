@@ -1,7 +1,7 @@
 {
   "app_id": "latuaspesa",
   "display_name": "LaTuaSpesa",
-  "runtime_version": 2,
+  "runtime_version": 3,
   "features": [
     "shared_lists",
     "history",
@@ -10,7 +10,9 @@
     "delete",
     "purchased",
     "qr_share",
-    "household_expenses"
+    "household_expenses",
+    "stable_sync_refresh",
+    "household_budget"
   ],
   "auth": "token_link",
   "style": "ios"
