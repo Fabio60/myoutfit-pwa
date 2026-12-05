@@ -1260,13 +1260,15 @@ async function boot(){
   $("#expensesRefresh").onclick=()=>loadExpenses();
   $("#expenseMonth").onchange=()=>{if(expenseEditingId)resetExpenseForm();loadExpenses()};
   $("#expenseYear").onchange=()=>{
-    if(expenseEditingId)resetExpenseForm();
     const month=($("#expenseMonth").value||localDay().slice(0,7)).slice(5);
     $("#expenseMonth").value=$("#expenseYear").value+"-"+month;
+    if(expenseEditingId)resetExpenseForm();
     lastRenderedExpenses=null;loadExpenses();
   };
   $("#expenseCurrentYearBtn").onclick=()=>{
-    const now=localDay().slice(0,7);$("#expenseMonth").value=now;lastRenderedExpenses=null;loadExpenses();
+    const now=localDay().slice(0,7);$("#expenseMonth").value=now;
+    if(expenseEditingId)resetExpenseForm();
+    lastRenderedExpenses=null;loadExpenses();
   };
   $("#expenseArchiveBtn").onclick=setExpenseYearArchive;
   $("#newExpenseCategoryForm").addEventListener("submit",addExpenseCategory);
