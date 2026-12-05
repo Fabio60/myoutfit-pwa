@@ -91,6 +91,25 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 .reportActionRow .btn{font-size:15px;padding:12px 8px;min-width:0}
 #budgetResetMonthBtn:disabled{opacity:.42;cursor:not-allowed}
 @media(max-width:350px){.reportOptions{grid-template-columns:1fr}.reportWide{grid-column:auto}.reportActionRow{grid-template-columns:1fr}}
+
+/* Confronto tra familiari v35: due barre per mese, leggibili anche su iPhone */
+.familyAnnualGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.familyAnnualItem{background:#f4f6f9;padding:12px;border-radius:14px;min-width:0}
+.familyAnnualName{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere;font-weight:700;font-size:13px}
+.familyAnnualName i{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+.familyAnnualAmount{font-size:20px;font-weight:800;margin:6px 0 3px;font-variant-numeric:tabular-nums}
+.familyAnnualPercent{font-size:12px;color:#777981}
+.familyMonthRow{width:100%;border:0;border-bottom:1px solid #e6e9ed;background:transparent;display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:8px;padding:10px 4px;color:inherit;text-align:left;cursor:pointer}
+.familyMonthRow.current{background:#e8f2ff;border-radius:10px;outline:1px solid #d5e6f8}
+.familyMonthLabel{font-size:12px;font-weight:800}
+.familyMonthLines{display:flex;flex-direction:column;gap:5px;min-width:0}
+.familyLine{display:grid;grid-template-columns:20px minmax(0,1fr) 94px;align-items:center;gap:6px;min-width:0}
+.familyInitial{font-size:10px;font-weight:700;color:#797c80;text-align:center}
+.familyBarTrack{height:11px;border-radius:5px;background:#edf0f3;overflow:hidden}
+.familyBarFill{display:block;height:100%;border-radius:5px}
+.familyBarAmount{text-align:right;font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:390px){.familyLine{grid-template-columns:16px minmax(0,1fr) 78px;gap:4px}.familyBarAmount{font-size:11px}.familyAnnualAmount{font-size:18px}}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -259,6 +278,17 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
       <div id="expenseCompare" class="budgetCompare"></div>
     </div>
 
+
+
+    <div class="card" id="budgetFamilyChartCard">
+      <div class="sectionTitle">Confronto tra familiari</div>
+      <div class="muted small">Due barre per mese, una per ogni familiare: confronta quanto ha pagato ciascuno. Tocca un mese per aprirne i movimenti.</div>
+      <div id="budgetFamilyAnnual" class="familyAnnualGrid"></div>
+      <div id="budgetFamilyLegend" class="budgetLegend"></div>
+      <div id="budgetFamilyChart" style="margin-top:12px" role="group" aria-label="Confronto mensile delle spese per familiare"></div>
+      <div id="budgetFamilyCompare" class="budgetCompare"></div>
+      <div class="reportSmall">Le barre rappresentano chi ha pagato, non chi ha registrato il movimento. Non indicano crediti o debiti tra familiari.</div>
+    </div>
 
     <div class="card" id="budgetReportsCard">
       <div class="sectionTitle">Report PDF e stampa</div>
@@ -971,12 +1001,79 @@ function renderBudgetChart(){
  }
  $("#expenseCompare").innerHTML='<b>Confronto '+esc(MONTH_NAMES[selectedMonth-1])+' '+year+'</b> · '+esc(label)+'<div style="margin-top:6px">'+comparison+'</div>';
 }
+
+// Serie familiare condivisa da dashboard e report PDF: pagatori dinamici, non nomi hardcoded.
+const FAMILY_COLORS=["#187eaf","#e37557","#4a9b71","#a17bcb","#d2a440","#5b8cdb","#ad747d"];
+function familyComparisonDataset(items,monthKeys){
+ const keys=new Set(monthKeys),people=new Map(),values=new Map();
+ for(const e of items){
+   const month=String(e.date||"").slice(0,7);
+   if(!keys.has(month))continue;
+   const name=String(e.paid_by||"Non indicato").trim()||"Non indicato";
+   const key=name.toLocaleLowerCase("it");
+   if(!people.has(key))people.set(key,name);
+   let perMonth=values.get(month);
+   if(!perMonth){perMonth=new Map();values.set(month,perMonth)}
+   perMonth.set(key,(perMonth.get(key)||0)+amountCents(e));
+ }
+ const members=[...people].sort((a,b)=>a[1].localeCompare(b[1],"it",{sensitivity:"base"}))
+   .map(([key,name],i)=>({key,name,color:FAMILY_COLORS[i%FAMILY_COLORS.length],
+     total:monthKeys.reduce((sum,month)=>sum+(values.get(month)?.get(key)||0),0)}));
+ return {
+   members,
+   months:monthKeys.map(month=>({month,values:members.map(person=>values.get(month)?.get(person.key)||0)})),
+   total:members.reduce((sum,person)=>sum+person.total,0)
+ };
+}
+function renderBudgetFamilyChart(){
+ const year=expenseSelectedYear(),selMonth=$("#expenseMonth").value,
+   keys=Array.from({length:12},(_,i)=>String(year)+"-"+String(i+1).padStart(2,"0"));
+ const data=familyComparisonDataset(budgetSnapshot.items||[],keys);
+ const totals=$("#budgetFamilyAnnual"),legend=$("#budgetFamilyLegend"),chart=$("#budgetFamilyChart"),comparison=$("#budgetFamilyCompare");
+ if(!data.members.length){
+   totals.innerHTML="";legend.innerHTML="";
+   chart.innerHTML='<div class="empty">Nessuna spesa registrata per confrontare i familiari in questo anno.</div>';
+   comparison.textContent="Il confronto sarà disponibile dopo l’inserimento delle spese.";
+   return;
+ }
+ totals.innerHTML=data.members.map(p=>'<div class="familyAnnualItem"><div class="familyAnnualName">'
+   +'<i style="background:'+p.color+'"></i>'+esc(p.name)+'</div>'
+   +'<div class="familyAnnualAmount">'+esc(moneyEUR(p.total/100))+'</div>'
+   +'<div class="familyAnnualPercent">'+(data.total?((p.total/data.total)*100).toFixed(1):"0,0")+'% del totale annuale</div></div>').join("");
+ legend.innerHTML=data.members.map((p,i)=>'<span><i style="background:'+p.color+'"></i>'+esc(p.name)+'</span>').join("");
+ const max=Math.max(1,...data.months.flatMap(row=>row.values));
+ chart.innerHTML=data.months.map((row,i)=>{
+   const lines=data.members.map((p,k)=>'<span class="familyLine" title="'+esc(p.name)+': '+esc(moneyEUR(row.values[k]/100))+'">'
+     +'<span class="familyInitial" aria-hidden="true">'+esc(p.name.slice(0,1).toUpperCase())+'</span>'
+     +'<span class="familyBarTrack"><span class="familyBarFill" style="background:'+p.color+';width:'+((row.values[k]/max)*100).toFixed(3)+'%"></span></span>'
+     +'<span class="familyBarAmount">'+esc(moneyEUR(row.values[k]/100))+'</span></span>').join("");
+   const alt=data.members.map((p,k)=>p.name+' '+moneyEUR(row.values[k]/100)).join(", ");
+   return '<button type="button" class="familyMonthRow'+(row.month===selMonth?' current':'')+'" data-family-month="'+row.month+'" aria-label="'+esc(MONTH_NAMES[i]+': '+alt)+'">'
+     +'<span class="familyMonthLabel">'+MONTH_NAMES[i]+'</span><span class="familyMonthLines">'+lines+'</span></button>';
+ }).join("");
+ chart.querySelectorAll("[data-family-month]").forEach(b=>b.onclick=()=>selectExpenseMonth(b.dataset.familyMonth));
+ const chosen=data.months.find(row=>row.month===selMonth);
+ if(!chosen){comparison.textContent="Seleziona un mese per visualizzare il confronto.";return}
+ const idx=Number(selMonth.slice(5,7))-1;
+ const sums=data.members.map((p,i)=>({name:p.name,amount:chosen.values[i]})).sort((a,b)=>b.amount-a.amount);
+ const monthTotal=sums.reduce((sum,p)=>sum+p.amount,0);
+ let detail='<b>'+esc(MONTH_NAMES[idx]||"Mese")+' '+year+'</b> · Totale '+esc(moneyEUR(monthTotal/100))
+   +'<div style="margin-top:6px">'+sums.map(p=>esc(p.name)+': <b>'+esc(moneyEUR(p.amount/100))+'</b>').join(' · ')+'</div>';
+ if(sums.length===2){
+   const delta=sums[0].amount-sums[1].amount;
+   detail+='<div style="margin-top:5px">'+(delta===0?'Stesso importo pagato da entrambi.':
+     esc(sums[0].name)+' ha pagato '+esc(moneyEUR(delta/100))+' in più di '+esc(sums[1].name)+'.')+'</div>';
+ }
+ comparison.innerHTML=detail;
+}
+
 function renderBudgetDashboard(){
  if(!budgetSnapshot)return;
  renderBudgetYears();
  renderBudgetCategories();
  renderExpenses();
  renderBudgetChart();
+ renderBudgetFamilyChart();
  updateBudgetMonthReset();
 }
 function selectExpenseMonth(yyyymm){
