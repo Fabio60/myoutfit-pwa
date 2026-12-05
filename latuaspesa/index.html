@@ -34,6 +34,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 
 /* Modulo Spese familiari: separato dalla lista acquisti. */
 .navBtn[data-tab="spese"] .navIcon{color:#30a3c7}
+#syncStatus{height:34px;min-height:34px;line-height:16px;overflow:hidden}
 .navBtn.active[data-tab="spese"]{color:#1688ae}
 .bottomNav{padding-left:4px;padding-right:4px}
 .navBtn{min-width:0;padding:4px 2px;font-size:11px}
@@ -183,7 +184,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 
   <div id="expensesPanel" class="tabPanel hidden">
     <div class="card">
-      <div class="sectionTitle">Spese familiari</div>
+      <div class="sectionTitle">Bilancio familiare</div>
       <div class="muted small">Tutti i familiari con il link condiviso possono registrare e consultare le spese. Gli importi sono separati dai prodotti della lista.</div>
       <div class="grid2" style="align-items:end;margin-top:16px">
         <div>
@@ -266,9 +267,9 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
     <span>Ricette</span>
   </button>
 
-  <button class="navBtn" id="navExpenses" data-tab="spese" aria-label="Spese familiari">
+  <button class="navBtn" id="navExpenses" data-tab="spese" aria-label="Bilancio familiare">
     <span class="navIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M15.2 7.8a5 5 0 1 0 0 8.4M6.5 10.3h8M6.5 13.7h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
-    <span>Spese €</span>
+    <span>Bilancio</span>
   </button>
 </div>
 
@@ -355,6 +356,7 @@ const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=s=>document.querySelector(s);
 const STORE="latuaspesa_workspace_v2";
 let workspace=null,state={places:[],items:[],suggestions:[]},poll=null,activeSwipe=null,isSwiping=false,editingItemId=null,historySelectedDate=today(),historyMonth=today().slice(0,7);
+let lastRenderedShoppingState=null,shoppingFetchPromise=null,shoppingRefreshQueued=false;
 
 function today(){return new Date().toISOString().slice(0,10)}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -438,15 +440,38 @@ async function recoverWorkspaceFromLink(){
 
 async function load(){
   if(!workspace)return;
-  try{
-    $("#syncStatus").textContent="Sincronizzazione…";
-    const d=await rpc("shopping_v2_get",{p_list_id:workspace.id,p_token:workspace.token});
-    const s=await rpc("shopping_v2_suggestions",{p_list_id:workspace.id,p_token:workspace.token,p_place_id:null});
-    state={places:d?.places||[],items:d?.items||[],suggestions:s||[]};
-    if(!isSwiping)render();
-  }catch(e){
-    $("#syncStatus").textContent="Problema di sincronizzazione · tocca per riprovare";
-    console.error(e)
+  // Converge gli aggiornamenti sovrapposti senza ricostruire ripetutamente il DOM.
+  if(shoppingFetchPromise){
+    shoppingRefreshQueued=true;
+    return shoppingFetchPromise;
+  }
+  shoppingFetchPromise=(async()=>{
+    try{
+      // La dicitura "Sincronizzazione…" compare solo al primo caricamento,
+      // non ogni pochi secondi: evita il salto verticale visto su iPhone.
+      if(lastRenderedShoppingState===null)$("#syncStatus").textContent="Sincronizzazione…";
+      const [d,s]=await Promise.all([
+        rpc("shopping_v2_get",{p_list_id:workspace.id,p_token:workspace.token}),
+        rpc("shopping_v2_suggestions",{p_list_id:workspace.id,p_token:workspace.token,p_place_id:null})
+      ]);
+      const nextState={places:d?.places||[],items:d?.items||[],suggestions:s||[]};
+      const fingerprint=JSON.stringify(nextState);
+      state=nextState;
+      if(fingerprint!==lastRenderedShoppingState && !isSwiping){
+        lastRenderedShoppingState=fingerprint;
+        render();
+      }else if($("#syncStatus").textContent.startsWith("Problema")){
+        $("#syncStatus").textContent="Sincronizzato · Spazio "+workspaceCode();
+      }
+    }catch(e){
+      $("#syncStatus").textContent="Problema di sincronizzazione · tocca per riprovare";
+      console.error(e);
+    }
+  })();
+  try{await shoppingFetchPromise}
+  finally{
+    shoppingFetchPromise=null;
+    if(shoppingRefreshQueued){shoppingRefreshQueued=false;void load()}
   }
 }
 
@@ -697,7 +722,7 @@ function shiftHistoryMonth(delta){
 
 // Area Spese familiari. Stesso workspace e token della lista, nessun accesso diretto alle tabelle.
 const EXPENSE_PAYER_KEY="latuaspesa_expenses_payer_name_v1";
-let expenses=[],expenseEditingId=null,expenseFetching=false,expenseReloadQueued=false,lastExpenseFetch=0;
+let expenses=[],expenseEditingId=null,expenseFetching=false,expenseReloadQueued=false,lastExpenseFetch=0,lastRenderedExpenses=null;
 const moneyEUR=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(Number(n)||0);
 function localDay(){
   const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -739,8 +764,17 @@ async function loadExpenses(silent=false){
   try{
     const rows=await rpc("shopping_expenses_get",{p_list_id:workspace.id,p_token:workspace.token,p_month:month+"-01"});
     if($("#expenseMonth").value!==month)return;
-    expenses=Array.isArray(rows)?rows:[];renderExpenses();lastExpenseFetch=Date.now();
-    $("#expensesLoading").textContent="Aggiornato ora · Spazio "+workspaceCode();
+    const nextExpenses=Array.isArray(rows)?rows:[];
+    const fingerprint=month+":"+JSON.stringify(nextExpenses);
+    expenses=nextExpenses;
+    // Un refresh silenzioso senza modifiche non deve muovere la pagina.
+    if(fingerprint!==lastRenderedExpenses){
+      lastRenderedExpenses=fingerprint;
+      renderExpenses();
+    }
+    lastExpenseFetch=Date.now();
+    if(!silent||$("#expensesLoading").textContent==="Aggiornamento in corso…"||$("#expensesLoading").textContent==="")
+      $("#expensesLoading").textContent="Sincronizzato · Spazio "+workspaceCode();
   }catch(e){console.error("Spese familiari:",e);$("#expensesLoading").textContent="Impossibile aggiornare le spese.";if(!silent)toast("Errore di sincronizzazione spese")}
   finally{
     expenseFetching=false;
@@ -1047,10 +1081,10 @@ async function boot(){
   $("#createWorkspaceBtn").onclick=createNewWorkspace;
   const hasWorkspace=await ensureWorkspace();
   if(hasWorkspace)await load();
-  poll=setInterval(()=>{if(workspace)load();
+  poll=setInterval(()=>{if(workspace&&document.visibilityState==="visible")load();
     if(workspace&&!$("#expensesPanel").classList.contains("hidden")&&Date.now()-lastExpenseFetch>12000)loadExpenses(true);
-  },1500);
-  window.addEventListener("focus",()=>{load();if(workspace&&!$("#expensesPanel").classList.contains("hidden"))loadExpenses(true)});
+  },4000);
+  window.addEventListener("focus",()=>{if(workspace)load();if(workspace&&!$("#expensesPanel").classList.contains("hidden"))loadExpenses(true)});
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
 }
 if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js");
