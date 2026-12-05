@@ -80,6 +80,17 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 .budgetCategoryRow button:disabled{opacity:.42;cursor:not-allowed}
 @media(max-width:390px){.budgetYearHeader{grid-template-columns:1fr 1fr}.budgetChartRow{grid-template-columns:32px minmax(0,1fr) 79px;gap:5px}.budgetChartAmount{font-size:11px}}
 
+
+/* Modulo rendiconto v34 */
+.reportOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.reportOptions>*{min-width:0}.reportOptions .field{font-size:15px;min-width:0}.reportWide{grid-column:span 2}
+.reportSmall{margin-top:8px;color:#777881;font-size:12px;line-height:1.55}
+.reportWarning{background:#fff4ef;color:#a33b2c;padding:12px;border-radius:12px;font-size:13px;line-height:1.5;margin:10px 0}
+.reportReady{color:#267247;font-size:13px;min-height:18px;margin-top:9px}
+.reportActionRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.reportActionRow .btn{font-size:15px;padding:12px 8px;min-width:0}
+#budgetResetMonthBtn:disabled{opacity:.42;cursor:not-allowed}
+@media(max-width:350px){.reportOptions{grid-template-columns:1fr}.reportWide{grid-column:auto}.reportActionRow{grid-template-columns:1fr}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -248,6 +259,43 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
       <div id="expenseCompare" class="budgetCompare"></div>
     </div>
 
+
+    <div class="card" id="budgetReportsCard">
+      <div class="sectionTitle">Report PDF e stampa</div>
+      <div class="muted small">Esporta il bilancio con totali, categorie, familiari, andamento mensile e dettaglio delle singole spese. Adatto anche alla stampa su A4.</div>
+      <div class="reportOptions">
+        <div class="reportWide"><label for="budgetReportType">Tipo di report</label>
+          <select class="field" id="budgetReportType">
+            <option value="month">Mensile</option><option value="quarter">Trimestrale</option>
+            <option value="half">Semestrale</option><option value="year">Annuale</option>
+            <option value="custom">Periodo personalizzato</option>
+          </select>
+        </div>
+        <div id="reportMonthGroup" class="reportWide">
+          <label for="budgetReportMonth">Mese</label><input class="field" type="month" id="budgetReportMonth"></div>
+        <div id="reportYearGroup" class="reportWide hidden">
+          <label for="budgetReportYear">Anno</label><input class="field" type="number" min="2000" max="2100" step="1" id="budgetReportYear"></div>
+        <div id="reportQuarterGroup" class="reportWide hidden">
+          <label for="budgetReportQuarter">Trimestre</label>
+          <select class="field" id="budgetReportQuarter">
+            <option value="1">Gennaio - Marzo</option><option value="2">Aprile - Giugno</option>
+            <option value="3">Luglio - Settembre</option><option value="4">Ottobre - Dicembre</option>
+          </select></div>
+        <div id="reportHalfGroup" class="reportWide hidden">
+          <label for="budgetReportHalf">Semestre</label>
+          <select class="field" id="budgetReportHalf">
+            <option value="1">Gennaio - Giugno</option><option value="2">Luglio - Dicembre</option>
+          </select></div>
+        <div id="reportCustomGroup" class="reportWide hidden"><div class="grid2">
+          <div><label for="budgetReportFrom">Dal</label><input class="field" type="date" id="budgetReportFrom"></div>
+          <div><label for="budgetReportTo">Al</label><input class="field" type="date" id="budgetReportTo"></div>
+        </div></div>
+      </div>
+      <div class="reportActionRow"><button id="budgetReportPdfBtn" type="button" class="btn">Scarica PDF</button>
+        <button id="budgetReportPrintBtn" type="button" class="btn secondary">Stampa</button></div>
+      <div id="budgetReportStatus" class="reportReady" role="status"></div>
+    </div>
+
     <div class="card" id="expenseFormCard">
       <div class="sectionTitle" id="expenseFormTitle">Aggiungi una spesa</div>
       <form id="expenseForm">
@@ -291,6 +339,15 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
       <div id="expensesLoading" class="muted small"></div>
       <div id="expenseList"></div>
       <button id="expensesRefresh" class="btn secondary full" style="margin-top:12px">Aggiorna spese</button>
+    </div>
+
+
+    <div class="card" id="budgetResetCard">
+      <div class="sectionTitle">Azzeramento del mese</div>
+      <div class="reportWarning">Questa funzione elimina definitivamente tutte le spese del mese selezionato. Non modifica altri mesi, lo storico degli acquisti o le categorie. Prima di procedere, ti consigliamo di salvare il report PDF.</div>
+      <div id="budgetResetInfo" class="muted small"></div>
+      <button id="budgetResetMonthBtn" type="button" class="btn danger full" style="margin-top:12px">Azzera il mese selezionato</button>
+      <div class="reportSmall">Sono richieste due conferme. Gli anni archiviati sono protetti.</div>
     </div>
 
     <div class="card" id="expenseCategoriesCard">
@@ -920,6 +977,7 @@ function renderBudgetDashboard(){
  renderBudgetCategories();
  renderExpenses();
  renderBudgetChart();
+ updateBudgetMonthReset();
 }
 function selectExpenseMonth(yyyymm){
  if(yyyymm===$("#expenseMonth").value)return;
