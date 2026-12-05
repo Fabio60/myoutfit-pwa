@@ -11,6 +11,14 @@ function reportHtmlPage(report,range){
  const bars=s.byMonth.length
    ?s.byMonth.map(([month,cents])=>"<div class='barrow'><span>"+esc(month)+"</span><div class='track'><div style='width:"+((cents/max)*100).toFixed(2)+"%'></div></div><b>"+esc(moneyEUR(cents/100))+"</b></div>").join("")
    :"<p>Nessun movimento nel periodo.</p>";
+
+ const people=familyComparisonDataset(s.rows,s.byMonth.map(row=>row[0]));
+ const familyMaximum=Math.max(1,...people.months.flatMap(row=>row.values));
+ const familyBars=people.members.length?people.months.map(row=>
+    people.members.map((person,i)=>"<div class='personbarrow'><span>"+esc(row.month+" · "+person.name)+"</span>"
+      +"<div class='track'><div style='width:"+((row.values[i]/familyMaximum)*100).toFixed(2)+"%;background:"+person.color+"'></div></div>"
+      +"<b>"+esc(moneyEUR(row.values[i]/100))+"</b></div>").join("")
+ ).join(""):"<p>Nessun familiare con spese registrate nel periodo.</p>";
  const rows=s.rows.length?s.rows.map(e=>"<tr><td>"+esc(fmtDate(e.date))+"</td><td>"+esc(e.title)
    +(e.note?"<small>Nota: "+esc(e.note)+"</small>":"")+"</td><td>"+esc(e.category)
    +"</td><td>"+esc(e.paid_by)+"</td><td class='num'>"+esc(moneyEUR(e.amount))+"</td></tr>").join("")
@@ -23,6 +31,7 @@ function reportHtmlPage(report,range){
    +"table{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0 16px}th,td{border-bottom:1px solid #e5eeee;text-align:left;padding:7px 5px;vertical-align:top;word-break:break-word}"
    +"th{background:#e8f2f3;color:#234e55}.num{text-align:right;white-space:nowrap}tr{break-inside:avoid;page-break-inside:avoid}"
    +".barrow{display:grid;grid-template-columns:73px 1fr 88px;gap:12px;align-items:center;margin:5px 0;break-inside:avoid}.barrow b{text-align:right;font-size:10px}"
+   +".personbarrow{display:grid;grid-template-columns:138px 1fr 88px;gap:10px;align-items:center;margin:4px 0;break-inside:avoid}.personbarrow b{text-align:right;font-size:10px}"
    +".track{height:13px;background:#edf2f2;border-radius:4px;overflow:hidden}.track div{height:100%;background:#167f93}"
    +".meta{border-top:1px solid #ddd;padding-top:8px;margin-top:24px;color:#8a9597;font-size:9px}@media print{a{color:inherit}}";
  return "<!doctype html><html lang='it'><head><meta charset='utf-8'><title>LaTuaSpesa - "+esc(range.label)+"</title><style>"+style+"</style></head><body>"
@@ -31,6 +40,7 @@ function reportHtmlPage(report,range){
    +reportTableHtml("Spese per categoria",s.byCategory)
    +reportTableHtml("Spese per familiare",s.byPerson)
    +"<h2>Confronto tra mesi</h2>"+bars
+   +"<h2>Confronto mensile tra familiari</h2>"+familyBars
    +"<h2>Elenco analitico dei movimenti</h2><table><thead><tr><th style='width:16%'>Data</th><th style='width:31%'>Voce / nota</th><th style='width:19%'>Categoria</th><th style='width:17%'>Pagato da</th><th class='num' style='width:17%'>Importo</th></tr></thead><tbody>"+rows+"</tbody></table>"
    +"<p class='meta'>Report generato il "+esc(new Date().toLocaleString("it-IT"))+" · LaTuaSpesa · Il documento contiene solo i movimenti registrati nel periodo selezionato.</p></body></html>";
 }
@@ -94,6 +104,31 @@ function buildBudgetPdf(report,range,jsPDF){
    if(cents>0){doc.setFillColor(22,126,150);doc.roundedRect(50,y-4,Math.max(1,85*cents/max),4,1,1,"F")}
    doc.setFont("helvetica","bold");doc.text(reportPdfMoney(cents),right,y,{align:"right"});
    y+=7;
+ }
+
+ section("Confronto mensile tra familiari");
+ const people=familyComparisonDataset(s.rows,s.byMonth.map(row=>row[0]));
+ if(!people.members.length)textLine("Nessuna spesa attribuita a familiari nel periodo.",9);
+ else{
+   const maxPerPerson=Math.max(1,...people.months.flatMap(row=>row.values));
+   for(const month of people.months){
+     ensureSpace(10);textLine(month.month,9,true,[34,80,89]);
+     for(let i=0;i<people.members.length;i++){
+       ensureSpace(7);
+       const person=people.members[i],cents=month.values[i];
+       doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(34,53,58);
+       const label=doc.splitTextToSize(reportPdfText(person.name),47);
+       doc.text(label[0]||"",left+3,y);
+       doc.setFillColor(232,239,243);doc.roundedRect(71,y-3.5,61,3.8,1,1,"F");
+       if(cents>0){
+         const rgb=(person.color.match(/[0-9a-f]{2}/gi)||[]).map(hex=>parseInt(hex,16));
+         doc.setFillColor(...rgb);doc.roundedRect(71,y-3.5,Math.max(1,61*cents/maxPerPerson),3.8,1,1,"F");
+       }
+       doc.setFont("helvetica","bold");doc.text(reportPdfMoney(cents),right,y,{align:"right"});
+       y+=6.5;
+     }
+     y+=2;
+   }
  }
  section("Dettaglio spese");
  function detailHeader(){
