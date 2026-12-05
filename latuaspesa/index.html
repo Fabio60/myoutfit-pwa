@@ -284,6 +284,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
       <div class="sectionTitle">Confronto tra familiari</div>
       <div class="muted small">Due barre per mese, una per ogni familiare: confronta quanto ha pagato ciascuno. Tocca un mese per aprirne i movimenti.</div>
       <div id="budgetFamilyAnnual" class="familyAnnualGrid"></div>
+      <div id="budgetFamilyAnnualCompare" class="budgetCompare"></div>
       <div id="budgetFamilyLegend" class="budgetLegend"></div>
       <div id="budgetFamilyChart" style="margin-top:12px" role="group" aria-label="Confronto mensile delle spese per familiare"></div>
       <div id="budgetFamilyCompare" class="budgetCompare"></div>
@@ -1029,9 +1030,9 @@ function renderBudgetFamilyChart(){
  const year=expenseSelectedYear(),selMonth=$("#expenseMonth").value,
    keys=Array.from({length:12},(_,i)=>String(year)+"-"+String(i+1).padStart(2,"0"));
  const data=familyComparisonDataset(budgetSnapshot.items||[],keys);
- const totals=$("#budgetFamilyAnnual"),legend=$("#budgetFamilyLegend"),chart=$("#budgetFamilyChart"),comparison=$("#budgetFamilyCompare");
+ const totals=$("#budgetFamilyAnnual"),annualCompare=$("#budgetFamilyAnnualCompare"),legend=$("#budgetFamilyLegend"),chart=$("#budgetFamilyChart"),comparison=$("#budgetFamilyCompare");
  if(!data.members.length){
-   totals.innerHTML="";legend.innerHTML="";
+   totals.innerHTML="";annualCompare.textContent="Nessun movimento nell’anno selezionato.";legend.innerHTML="";
    chart.innerHTML='<div class="empty">Nessuna spesa registrata per confrontare i familiari in questo anno.</div>';
    comparison.textContent="Il confronto sarà disponibile dopo l’inserimento delle spese.";
    return;
@@ -1039,7 +1040,15 @@ function renderBudgetFamilyChart(){
  totals.innerHTML=data.members.map(p=>'<div class="familyAnnualItem"><div class="familyAnnualName">'
    +'<i style="background:'+p.color+'"></i>'+esc(p.name)+'</div>'
    +'<div class="familyAnnualAmount">'+esc(moneyEUR(p.total/100))+'</div>'
-   +'<div class="familyAnnualPercent">'+(data.total?((p.total/data.total)*100).toFixed(1):"0,0")+'% del totale annuale</div></div>').join("");
+   +'<div class="familyAnnualPercent">'+(data.total?new Intl.NumberFormat("it-IT",{minimumFractionDigits:1,maximumFractionDigits:1}).format(p.total/data.total*100):"0,0")+'% del totale annuale</div></div>').join("");
+ const annualRank=data.members.slice().sort((a,b)=>b.total-a.total);
+ if(annualRank.length===2){
+   const gap=annualRank[0].total-annualRank[1].total;
+   annualCompare.textContent=gap===0?"Nel "+year+" entrambi i familiari hanno pagato lo stesso importo.":
+     "Nel "+year+" "+annualRank[0].name+" ha pagato "+moneyEUR(gap/100)+" in più di "+annualRank[1].name+".";
+ }else if(annualRank.length>2){
+   annualCompare.textContent="Maggiore spesa nel "+year+": "+annualRank[0].name+" ("+moneyEUR(annualRank[0].total/100)+").";
+ }else annualCompare.textContent="Totale "+year+" per "+annualRank[0].name+": "+moneyEUR(annualRank[0].total/100)+".";
  legend.innerHTML=data.members.map((p,i)=>'<span><i style="background:'+p.color+'"></i>'+esc(p.name)+'</span>').join("");
  const max=Math.max(1,...data.months.flatMap(row=>row.values));
  chart.innerHTML=data.months.map((row,i)=>{
