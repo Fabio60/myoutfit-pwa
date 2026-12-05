@@ -55,6 +55,31 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 .expenseActions .mini{padding:7px;min-height:32px;font-size:12px}
 @media(max-width:390px){.navBtn{font-size:10px;gap:2px}.navBtn .navIcon,.navBtn .navIcon svg{width:24px;height:24px}}
 
+
+/* Bilancio v33: riepiloghi annuali, barre mensili e categorie gestibili */
+.budgetYearHeader{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.budgetStatus{padding:14px;border-radius:12px;background:#eff7ef;font-weight:700;font-size:14px;color:#216b4b}
+.budgetStatus.closed{background:#fff3e0;color:#9e620b}
+.budgetHelp{font-size:12px;color:#777981;margin-top:10px;line-height:1.45}
+.budgetAnnual{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f2f7fc;border-radius:14px;padding:12px;margin-top:12px}
+.budgetAnnual strong{font-size:21px;color:#007aff;white-space:nowrap}
+.budgetChartRow{border:0;background:transparent;width:100%;display:grid;grid-template-columns:38px minmax(0,1fr) 92px;align-items:center;gap:9px;padding:7px 4px;cursor:pointer;text-align:left;border-radius:9px;color:#31323a;font-size:12px}
+.budgetChartRow.current{background:#e8f2ff;outline:1px solid #cee2fa}
+.budgetChartTrack{height:17px;border-radius:6px;overflow:hidden;background:#ededf2;display:block}
+.budgetChartFill{height:100%;display:flex;overflow:hidden;border-radius:5px;min-width:0}
+.budgetChartSeg{height:100%;display:block;min-width:0}
+.budgetChartAmount{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.budgetLegend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.budgetLegend span{display:inline-flex;gap:5px;align-items:center;font-size:11px;color:#656970}
+.budgetLegend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.budgetCompare{margin-top:12px;background:#f4f4f8;border-radius:12px;padding:11px;font-size:13px;line-height:1.45}
+.budgetCategoryRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #ededf1}
+.budgetCategoryRow:last-child{border-bottom:0}
+.budgetCategoryRow b{flex:1;font-size:14px;overflow-wrap:anywhere}
+.budgetCategoryRow small{color:#8e8e93}
+.budgetCategoryRow button:disabled{opacity:.42;cursor:not-allowed}
+@media(max-width:390px){.budgetYearHeader{grid-template-columns:1fr 1fr}.budgetChartRow{grid-template-columns:32px minmax(0,1fr) 79px;gap:5px}.budgetChartAmount{font-size:11px}}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -186,6 +211,16 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
     <div class="card">
       <div class="sectionTitle">Bilancio familiare</div>
       <div class="muted small">Tutti i familiari con il link condiviso possono registrare e consultare le spese. Gli importi sono separati dai prodotti della lista.</div>
+
+      <div class="budgetYearHeader">
+        <div><label for="expenseYear">Anno contabile</label><select id="expenseYear" class="field" aria-label="Seleziona anno contabile"></select></div>
+        <div><label>Stato del bilancio</label><div id="expenseYearStatus" class="budgetStatus">Anno aperto</div></div>
+      </div>
+      <div class="budgetAnnual"><span class="muted small">Totale dell'anno</span><strong id="budgetAnnualTotal">€ 0,00</strong></div>
+      <button id="expenseArchiveBtn" class="btn secondary full hidden" style="margin-top:10px">Archivia anno</button>
+      <button id="expenseCurrentYearBtn" class="btn secondary full hidden" style="margin-top:10px">Torna all'anno corrente</button>
+      <div id="expenseArchiveHelp" class="budgetHelp">Al nuovo anno il bilancio riparte da zero, mantenendo lo storico precedente.</div>
+
       <div class="grid2" style="align-items:end;margin-top:16px">
         <div>
           <label for="expenseMonth">Mese da consultare</label>
@@ -200,6 +235,17 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
         <div><b>Per familiare</b><div id="expenseByPerson" class="muted small">Nessuna spesa</div></div>
         <div><b>Per categoria</b><div id="expenseByCategory" class="muted small">Nessuna spesa</div></div>
       </div>
+    </div>
+
+
+    <div class="card" id="budgetChartCard">
+      <div class="sectionTitle">Andamento mensile</div>
+      <div class="muted small" style="margin-bottom:12px">Grafico a barre: confronta i 12 mesi, con colori distinti per categoria. Tocca un mese per vedere i movimenti.</div>
+      <label for="expenseChartCategory">Confronta categoria</label>
+      <select class="field" id="expenseChartCategory" aria-label="Categoria del grafico"><option value="">Tutte le categorie</option></select>
+      <div id="expensesChart" style="margin-top:12px" role="group" aria-label="Grafico mensile delle spese"></div>
+      <div id="expenseChartLegend" class="budgetLegend"></div>
+      <div id="expenseCompare" class="budgetCompare"></div>
     </div>
 
     <div class="card" id="expenseFormCard">
@@ -245,6 +291,16 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
       <div id="expensesLoading" class="muted small"></div>
       <div id="expenseList"></div>
       <button id="expensesRefresh" class="btn secondary full" style="margin-top:12px">Aggiorna spese</button>
+    </div>
+
+    <div class="card" id="expenseCategoriesCard">
+      <div class="sectionTitle">Categorie del bilancio</div>
+      <div class="muted small">Puoi aggiungere nuove categorie ed eliminare soltanto quelle non usate da alcuna spesa, anche negli anni precedenti.</div>
+      <form id="newExpenseCategoryForm" class="btnRow" style="margin-top:14px">
+        <input id="newExpenseCategory" class="field" maxlength="60" style="flex:1;min-width:100px" placeholder="Nuova categoria…" aria-label="Nuova categoria" required>
+        <button class="btn" type="submit">Aggiungi</button>
+      </form>
+      <div id="expenseCategoriesList" style="margin-top:10px"></div>
     </div>
   </div>
 </div>
@@ -586,7 +642,7 @@ function renderRecipePlaceSelect(){
 }
 function renderAllItems(){
   const root=$("#allItems");
-  const items=state.items.filter(i=>!i.purchased).sort((a,b)=>a.needed_date.localeCompare(b.needed_date)||a.place_name.localeCompare(b.place_name));
+  const items=state.items.filter(i=>!i.purchased).sort((a,b)=>a.name.localeCompare(b.name,"it",{sensitivity:"base",numeric:true})||a.place_name.localeCompare(b.place_name,"it",{sensitivity:"base"})||a.needed_date.localeCompare(b.needed_date));
   if(!items.length){root.innerHTML='<div class="empty">Nessun prodotto da acquistare.</div>';return}
   root.innerHTML=items.map(i=>{
     const status=i.needed_date<today()?"Arretrato":(i.needed_date===today()?"Oggi":"Futuro");
@@ -720,116 +776,270 @@ function shiftHistoryMonth(delta){
   renderHistoryCalendar();
 }
 
-// Area Spese familiari. Stesso workspace e token della lista, nessun accesso diretto alle tabelle.
+
+// Bilancio familiare v33: uno snapshot annuale sincronizza movimenti, totale, categorie e grafici.
 const EXPENSE_PAYER_KEY="latuaspesa_expenses_payer_name_v1";
-let expenses=[],expenseEditingId=null,expenseFetching=false,expenseReloadQueued=false,lastExpenseFetch=0,lastRenderedExpenses=null;
+const BUDGET_COLORS=["#2686c8","#42ae7e","#eaa849","#a77ccc","#e7796d","#45afb4","#d38fb1","#91a04a","#5b8cdb","#b57f59","#6a7c91","#dbb73b"];
+const MONTH_NAMES=["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"];
 const moneyEUR=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(Number(n)||0);
-function localDay(){
-  const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-}
+const amountCents=e=>Math.round(Number(e.amount||0)*100);
+function localDay(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function expenseSelectedYear(){return Number(($("#expenseMonth").value||localDay().slice(0,7)).slice(0,4))}
+let expenses=[],expenseEditingId=null,expenseFetching=false,expenseReloadQueued=false,lastExpenseFetch=0,lastRenderedExpenses=null;
+let budgetSnapshot={items:[],categories:[],category_usage:[],years:[],archived:false};
+let budgetCategoriesStamp="",budgetChartCatsStamp="",budgetYearOptionsStamp="",budgetCategoryUsageStamp="";
 function expenseTotals(items,key){
-  const out=new Map();
-  for(const entry of items){const label=entry[key]||"Altro";out.set(label,(out.get(label)||0)+Math.round(Number(entry.amount)*100))}
-  return [...out].sort((a,b)=>b[1]-a[1]);
+ const out=new Map();
+ for(const entry of items){const label=entry[key]||"Altro";out.set(label,(out.get(label)||0)+amountCents(entry))}
+ return [...out].sort((a,b)=>b[1]-a[1]);
 }
 function expenseGroupsHtml(items,key){
-  const groups=expenseTotals(items,key);
-  if(!groups.length)return '<div class="muted small" style="margin-top:10px">Nessuna spesa</div>';
-  return groups.map(([name,cents])=>'<div class="expenseSummaryItem"><span>'+esc(name)+'</span><strong>'+esc(moneyEUR(cents/100))+'</strong></div>').join("");
+ const groups=expenseTotals(items,key);
+ if(!groups.length)return '<div class="muted small" style="margin-top:10px">Nessuna spesa</div>';
+ return groups.map(([name,cents])=>'<div class="expenseSummaryItem"><span>'+esc(name)+'</span><strong>'+esc(moneyEUR(cents/100))+'</strong></div>').join("");
+}
+function budgetColor(name){
+ const idx=(budgetSnapshot.categories||[]).indexOf(name);
+ return BUDGET_COLORS[(idx<0?0:idx)%BUDGET_COLORS.length];
+}
+function renderBudgetCategories(){
+ const cats=Array.isArray(budgetSnapshot.categories)?budgetSnapshot.categories:[];
+ const sig=JSON.stringify(cats);
+ if(sig!==budgetCategoriesStamp){
+   const el=$("#expenseCategory"),old=el.value;
+   el.replaceChildren();
+   for(const name of cats){const opt=document.createElement("option");opt.value=name;opt.textContent=name;el.append(opt)}
+   if(cats.includes(old))el.value=old;
+   budgetCategoriesStamp=sig;
+ }
+ if(sig!==budgetChartCatsStamp){
+   const el=$("#expenseChartCategory"),old=el.value;
+   el.replaceChildren();
+   const all=document.createElement("option");all.value="";all.textContent="Tutte le categorie";el.append(all);
+   for(const name of cats){const opt=document.createElement("option");opt.value=name;opt.textContent=name;el.append(opt)}
+   if(cats.includes(old))el.value=old;
+   budgetChartCatsStamp=sig;
+ }
+ const usage=Array.isArray(budgetSnapshot.category_usage)?budgetSnapshot.category_usage:[];
+ const usageSig=JSON.stringify(usage);
+ if(usageSig===budgetCategoryUsageStamp)return;
+ budgetCategoryUsageStamp=usageSig;
+ const box=$("#expenseCategoriesList");
+ box.innerHTML=usage.map(c=>'<div class="budgetCategoryRow">'
+   +'<b>'+esc(c.name)+'</b><small>'+Number(c.used||0)+' movimenti</small>'
+   +'<button type="button" class="mini danger" data-category-delete="'+esc(c.name)+'"'
+   +(Number(c.used||0)>0?' disabled title="Categoria già utilizzata"':'')+'>Elimina</button></div>').join("");
+ box.querySelectorAll("[data-category-delete]").forEach(b=>b.onclick=()=>deleteExpenseCategory(b.dataset.categoryDelete));
+}
+function renderBudgetYears(){
+ const nowYear=Number(localDay().slice(0,4)),selected=expenseSelectedYear();
+ const years=[...new Set([nowYear,nowYear-1,selected,...(budgetSnapshot.years||[]).map(Number)])]
+   .filter(y=>Number.isInteger(y)&&y>=2000&&y<=2100).sort((a,b)=>b-a);
+ const sig=years.join(",")+":"+selected;
+ if(sig!==budgetYearOptionsStamp){
+   const el=$("#expenseYear");el.innerHTML=years.map(y=>'<option value="'+y+'">'+y+'</option>').join("");
+   el.value=String(selected);budgetYearOptionsStamp=sig;
+ }
+ const archived=!!budgetSnapshot.archived;
+ const status=$("#expenseYearStatus");status.textContent=archived?"Archiviato · sola lettura":"Anno aperto";
+ status.classList.toggle("closed",archived);
+ const button=$("#expenseArchiveBtn"),help=$("#expenseArchiveHelp");
+ button.classList.toggle("hidden",selected>=nowYear&&!archived);
+ if(archived){button.textContent="Riapri l'anno "+selected;
+   help.textContent="Questo bilancio è archiviato: puoi consultarlo. Riaprilo per correggere singole spese."}
+ else if(selected<nowYear){button.textContent="Archivia l'anno "+selected;
+   help.textContent="Archiviando l'anno, tutti i movimenti restano consultabili ma non modificabili. Puoi riaprirlo."}
+ else{help.textContent="A gennaio si apre automaticamente un nuovo periodo. Potrai archiviare il "+selected+" dal 1° gennaio "+(selected+1)+", senza perdere movimenti."}
+ $("#expenseCurrentYearBtn").classList.toggle("hidden",selected===nowYear);
+ $("#expenseFormCard").classList.toggle("hidden",archived);
 }
 function renderExpenses(){
-  const totalCents=expenses.reduce((sum,e)=>sum+Math.round(Number(e.amount)*100),0);
-  $("#expenseTotal").textContent=moneyEUR(totalCents/100);
-  $("#expenseByPerson").innerHTML=expenseGroupsHtml(expenses,"paid_by");
-  $("#expenseByCategory").innerHTML=expenseGroupsHtml(expenses,"category");
-  const box=$("#expenseList");if(!expenses.length){box.innerHTML='<div class="empty">Nessuna spesa registrata per questo mese.</div>';return}
-  box.innerHTML=expenses.map(e=>{
-    const id=esc(e.id);
-    return '<div class="expenseRow"><div class="expenseRowMain"><div class="expenseRowTitle">'+esc(e.title)+'</div>'
-      +'<div class="expenseRowMeta">'+esc(fmtDate(e.date))+' · '+esc(e.category)+' · Pagato da '+esc(e.paid_by)+'</div>'
-      +(e.note?'<div class="expenseRowNote">'+esc(e.note)+'</div>':'')
-      +'</div><div class="expenseRowRight"><div class="expenseAmount">'+esc(moneyEUR(e.amount))+'</div>'
-      +'<div class="expenseActions"><button class="mini" data-expense-edit="'+id+'" aria-label="Modifica spesa">Modifica</button>'
-      +'<button class="mini danger" data-expense-delete="'+id+'" aria-label="Elimina spesa">Elimina</button></div></div></div>';
-  }).join("");
-  box.querySelectorAll("[data-expense-edit]").forEach(b=>b.onclick=()=>beginExpenseEdit(b.dataset.expenseEdit));
-  box.querySelectorAll("[data-expense-delete]").forEach(b=>b.onclick=()=>deleteExpense(b.dataset.expenseDelete));
+ const month=$("#expenseMonth").value;
+ expenses=(budgetSnapshot.items||[]).filter(e=>String(e.date).slice(0,7)===month);
+ $("#expenseTotal").textContent=moneyEUR(expenses.reduce((sum,e)=>sum+amountCents(e),0)/100);
+ $("#expenseByPerson").innerHTML=expenseGroupsHtml(expenses,"paid_by");
+ $("#expenseByCategory").innerHTML=expenseGroupsHtml(expenses,"category");
+ const box=$("#expenseList");
+ if(!expenses.length){box.innerHTML='<div class="empty">Nessuna spesa registrata per questo mese.</div>';return}
+ const closed=!!budgetSnapshot.archived;
+ box.innerHTML=expenses.map(e=>{
+   const id=esc(e.id);
+   return '<div class="expenseRow"><div class="expenseRowMain"><div class="expenseRowTitle">'+esc(e.title)+'</div>'
+   +'<div class="expenseRowMeta">'+esc(fmtDate(e.date))+' · '+esc(e.category)+' · Pagato da '+esc(e.paid_by)+'</div>'
+   +(e.note?'<div class="expenseRowNote">'+esc(e.note)+'</div>':'')
+   +'</div><div class="expenseRowRight"><div class="expenseAmount">'+esc(moneyEUR(e.amount))+'</div>'
+   +(closed?'':'<div class="expenseActions"><button class="mini" data-expense-edit="'+id+'" aria-label="Modifica spesa">Modifica</button>'
+    +'<button class="mini danger" data-expense-delete="'+id+'" aria-label="Elimina spesa">Elimina</button></div>')
+   +'</div></div>';
+ }).join("");
+ box.querySelectorAll("[data-expense-edit]").forEach(b=>b.onclick=()=>beginExpenseEdit(b.dataset.expenseEdit));
+ box.querySelectorAll("[data-expense-delete]").forEach(b=>b.onclick=()=>deleteExpense(b.dataset.expenseDelete));
+}
+function renderBudgetChart(){
+ const year=expenseSelectedYear(),selCategory=$("#expenseChartCategory").value;
+ const all=budgetSnapshot.items||[],cats=budgetSnapshot.categories||[];
+ const chartRows=[],monthCents=[];
+ let yearCents=0;
+ for(let m=0;m<12;m++){
+   const mon=String(m+1).padStart(2,"0"),month=String(year)+"-"+mon;
+   const monthItems=all.filter(x=>String(x.date).slice(0,7)===month);
+   yearCents+=monthItems.reduce((sum,e)=>sum+amountCents(e),0);
+   const filtered=selCategory?monthItems.filter(x=>x.category===selCategory):monthItems;
+   const group=expenseTotals(filtered,"category");
+   const total=filtered.reduce((sum,e)=>sum+amountCents(e),0);
+   chartRows.push({month,group,total,label:MONTH_NAMES[m]});monthCents.push(total);
+ }
+ $("#budgetAnnualTotal").textContent=moneyEUR(yearCents/100);
+ const max=Math.max(1,...monthCents);
+ const selected=$("#expenseMonth").value;
+ $("#expensesChart").innerHTML=chartRows.map(r=>{
+   const totalWidth=(r.total/max*100).toFixed(3);
+   const segments=r.total?r.group.map(([cat,cents])=>'<span class="budgetChartSeg" title="'+esc(cat)+': '+esc(moneyEUR(cents/100))+'" style="width:'+(cents/r.total*100).toFixed(3)+'%;background:'+budgetColor(cat)+'"></span>').join(""):"";
+   return '<button type="button" class="budgetChartRow'+(r.month===selected?' current':'')+'" data-budget-month="'+r.month+'" aria-label="'+esc(r.label)+': '+esc(moneyEUR(r.total/100))+'">'
+      +'<strong>'+r.label+'</strong><span class="budgetChartTrack"><span class="budgetChartFill" style="width:'+totalWidth+'%">'+segments+'</span></span>'
+      +'<strong class="budgetChartAmount">'+esc(moneyEUR(r.total/100))+'</strong></button>';
+ }).join("");
+ $("#expensesChart").querySelectorAll("[data-budget-month]").forEach(b=>b.onclick=()=>selectExpenseMonth(b.dataset.budgetMonth));
+ const activeCats=selCategory?[selCategory]:cats.filter(name=>all.some(e=>e.category===name));
+ $("#expenseChartLegend").innerHTML=activeCats.map(name=>'<span><i style="background:'+budgetColor(name)+'"></i>'+esc(name)+'</span>').join("");
+ const selectedMonth=Number(selected.slice(5,7)),selectedCents=monthCents[selectedMonth-1]||0;
+ const prev=selectedMonth>1?monthCents[selectedMonth-2]:null;
+ const label=selCategory?'Categoria '+selCategory:'Tutte le categorie';
+ let comparison;
+ if(prev===null)comparison='Gennaio è il primo mese dell’anno: non c’è un mese precedente nello stesso anno.';
+ else{const delta=selectedCents-prev;
+   const deltaText=(delta>0?'+':'')+moneyEUR(delta/100);
+   const pct=prev>0?' · '+(delta>0?'+':'')+(delta/prev*100).toFixed(1)+'%':' · nessuna spesa nel mese precedente';
+   comparison='Rispetto a '+MONTH_NAMES[selectedMonth-2]+': <b>'+esc(deltaText)+'</b>'+pct;
+ }
+ $("#expenseCompare").innerHTML='<b>Confronto '+esc(MONTH_NAMES[selectedMonth-1])+' '+year+'</b> · '+esc(label)+'<div style="margin-top:6px">'+comparison+'</div>';
+}
+function renderBudgetDashboard(){
+ if(!budgetSnapshot)return;
+ renderBudgetYears();
+ renderBudgetCategories();
+ renderExpenses();
+ renderBudgetChart();
+}
+function selectExpenseMonth(yyyymm){
+ if(yyyymm===$("#expenseMonth").value)return;
+ if(expenseEditingId)resetExpenseForm();
+ $("#expenseMonth").value=yyyymm;
+ // La selezione di un altro mese usa lo snapshot già scaricato, senza chiamate extra.
+ lastRenderedExpenses=JSON.stringify(budgetSnapshot)+":"+yyyymm;
+ renderBudgetDashboard();
 }
 async function loadExpenses(silent=false){
-  if(!workspace)return;
-  if(expenseFetching){expenseReloadQueued=true;return}
-  const month=$("#expenseMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return;
-  expenseFetching=true;
-  if(!silent)$("#expensesLoading").textContent="Aggiornamento in corso…";
-  try{
-    const rows=await rpc("shopping_expenses_get",{p_list_id:workspace.id,p_token:workspace.token,p_month:month+"-01"});
-    if($("#expenseMonth").value!==month)return;
-    const nextExpenses=Array.isArray(rows)?rows:[];
-    const fingerprint=month+":"+JSON.stringify(nextExpenses);
-    expenses=nextExpenses;
-    // Un refresh silenzioso senza modifiche non deve muovere la pagina.
-    if(fingerprint!==lastRenderedExpenses){
-      lastRenderedExpenses=fingerprint;
-      renderExpenses();
-    }
-    lastExpenseFetch=Date.now();
-    if(!silent||$("#expensesLoading").textContent==="Aggiornamento in corso…"||$("#expensesLoading").textContent==="")
-      $("#expensesLoading").textContent="Sincronizzato · Spazio "+workspaceCode();
-  }catch(e){console.error("Spese familiari:",e);$("#expensesLoading").textContent="Impossibile aggiornare le spese.";if(!silent)toast("Errore di sincronizzazione spese")}
-  finally{
-    expenseFetching=false;
-    if(expenseReloadQueued){expenseReloadQueued=false;loadExpenses(true)}
-  }
+ if(!workspace)return;
+ if(expenseFetching){expenseReloadQueued=true;return}
+ const requestedYear=expenseSelectedYear();
+ if(!Number.isInteger(requestedYear)||requestedYear<2000||requestedYear>2100)return;
+ expenseFetching=true;
+ if(!silent)$("#expensesLoading").textContent="Aggiornamento in corso…";
+ try{
+   const snapshot=await rpc("shopping_expenses_year_get",{p_list_id:workspace.id,p_token:workspace.token,p_year:requestedYear});
+   if(expenseSelectedYear()!==requestedYear)return;
+   const normalized={items:Array.isArray(snapshot.items)?snapshot.items:[],
+      categories:Array.isArray(snapshot.categories)?snapshot.categories:[],
+      category_usage:Array.isArray(snapshot.category_usage)?snapshot.category_usage:[],
+      years:Array.isArray(snapshot.years)?snapshot.years:[],archived:!!snapshot.archived};
+   const fingerprint=JSON.stringify(normalized)+":"+$("#expenseMonth").value;
+   budgetSnapshot=normalized;
+   if(fingerprint!==lastRenderedExpenses){
+     lastRenderedExpenses=fingerprint;
+     renderBudgetDashboard();
+   }
+   lastExpenseFetch=Date.now();
+   if(!silent||$("#expensesLoading").textContent==="Aggiornamento in corso…"||$("#expensesLoading").textContent==="")
+     $("#expensesLoading").textContent="Sincronizzato · Spazio "+workspaceCode();
+ }catch(e){console.error("Bilancio:",e);$("#expensesLoading").textContent="Impossibile aggiornare il bilancio.";if(!silent)toast(e.message||"Errore di sincronizzazione")}
+ finally{expenseFetching=false;if(expenseReloadQueued){expenseReloadQueued=false;void loadExpenses(true)}}
 }
 function resetExpenseForm(){
-  expenseEditingId=null;$("#expenseFormTitle").textContent="Aggiungi una spesa";
-  $("#expenseSaveBtn").textContent="Registra spesa";$("#expenseCancelEdit").classList.add("hidden");
-  $("#expenseTitle").value="";$("#expenseAmount").value="";$("#expenseNote").value="";
-  $("#expenseDate").value=localDay();$("#expenseCategory").value="Alimentari";
+ expenseEditingId=null;$("#expenseFormTitle").textContent="Aggiungi una spesa";
+ $("#expenseSaveBtn").textContent="Registra spesa";$("#expenseCancelEdit").classList.add("hidden");
+ $("#expenseTitle").value="";$("#expenseAmount").value="";$("#expenseNote").value="";
+ const month=$("#expenseMonth").value||localDay().slice(0,7);
+ $("#expenseDate").value=month===localDay().slice(0,7)?localDay():month+"-01";
+ $("#expenseCategory").value=(budgetSnapshot.categories||[]).includes("Alimentari")?"Alimentari":(budgetSnapshot.categories||[])[0]||"";
 }
 function beginExpenseEdit(id){
-  const e=expenses.find(x=>x.id===id);if(!e)return;
-  expenseEditingId=e.id;$("#expenseFormTitle").textContent="Modifica spesa";
-  $("#expenseSaveBtn").textContent="Salva modifiche";$("#expenseCancelEdit").classList.remove("hidden");
-  $("#expenseTitle").value=e.title;$("#expenseAmount").value=String(e.amount).replace(".",",");
-  $("#expenseDate").value=e.date;$("#expenseCategory").value=e.category;
-  $("#expensePaidBy").value=e.paid_by;$("#expenseNote").value=e.note||"";
-  $("#expenseFormCard").scrollIntoView({behavior:"smooth",block:"start"});
-  $("#expenseTitle").focus({preventScroll:true});
+ if(budgetSnapshot.archived){toast("Riapri prima l'anno archiviato");return}
+ const e=expenses.find(x=>x.id===id);if(!e)return;
+ expenseEditingId=e.id;$("#expenseFormTitle").textContent="Modifica spesa";
+ $("#expenseSaveBtn").textContent="Salva modifiche";$("#expenseCancelEdit").classList.remove("hidden");
+ $("#expenseTitle").value=e.title;$("#expenseAmount").value=String(e.amount).replace(".",",");
+ $("#expenseDate").value=e.date;$("#expenseCategory").value=e.category;
+ $("#expensePaidBy").value=e.paid_by;$("#expenseNote").value=e.note||"";
+ $("#expenseFormCard").scrollIntoView({behavior:"smooth",block:"start"});$("#expenseTitle").focus({preventScroll:true});
 }
 async function saveExpense(event){
-  if(event)event.preventDefault();
-  if(!workspace){toast("Apri prima il tuo spazio condiviso");return}
-  const title=$("#expenseTitle").value.trim(),paidBy=$("#expensePaidBy").value.trim(),
-    textAmount=$("#expenseAmount").value.trim().replace(/\s/g,"").replace(",","."),
-    amount=Number(textAmount),date=$("#expenseDate").value,category=$("#expenseCategory").value,
-    note=$("#expenseNote").value.trim();
-  if(!title||!paidBy||!date||!Number.isFinite(amount)||amount<=0||amount>9999999.99||!/^\d+(\.\d{1,2})?$/.test(textAmount)){
-    toast("Controlla descrizione, importo e nome di chi ha pagato");return;
-  }
-  $("#expenseSaveBtn").disabled=true;
-  try{
-    const params={p_token:workspace.token,p_date:date,p_title:title,
-      p_amount:Math.round(amount*100)/100,p_category:category,p_paid_by:paidBy,p_note:note};
-    if(expenseEditingId)await rpc("shopping_expenses_update",{...params,p_expense_id:expenseEditingId});
-    else await rpc("shopping_expenses_add",{...params,p_list_id:workspace.id});
-    localStorage.setItem(EXPENSE_PAYER_KEY,paidBy);
-    resetExpenseForm();
-    $("#expensePaidBy").value=paidBy;
-    if($("#expenseMonth").value!==date.slice(0,7))$("#expenseMonth").value=date.slice(0,7);
-    await loadExpenses();
-    toast("Spesa salvata");
-  }catch(e){console.error("Salvataggio spesa:",e);toast("Non è stato possibile salvare la spesa")}
-  finally{$("#expenseSaveBtn").disabled=false}
+ if(event)event.preventDefault();
+ if(!workspace){toast("Apri prima il tuo spazio condiviso");return}
+ if(budgetSnapshot.archived){toast("Anno archiviato, riaprilo per modificarlo");return}
+ const title=$("#expenseTitle").value.trim(),paidBy=$("#expensePaidBy").value.trim(),
+   textAmount=$("#expenseAmount").value.trim().replace(/\s/g,"").replace(",","."),
+   amount=Number(textAmount),date=$("#expenseDate").value,category=$("#expenseCategory").value,
+   note=$("#expenseNote").value.trim();
+ if(!title||!paidBy||!date||!category||!Number.isFinite(amount)||amount<=0||amount>9999999.99||!/^\d+(\.\d{1,2})?$/.test(textAmount)){
+   toast("Controlla descrizione, importo, categoria e nome");return;
+ }
+ $("#expenseSaveBtn").disabled=true;
+ try{
+   const params={p_token:workspace.token,p_date:date,p_title:title,
+     p_amount:Math.round(amount*100)/100,p_category:category,p_paid_by:paidBy,p_note:note};
+   if(expenseEditingId)await rpc("shopping_expenses_update",{...params,p_expense_id:expenseEditingId});
+   else await rpc("shopping_expenses_add",{...params,p_list_id:workspace.id});
+   localStorage.setItem(EXPENSE_PAYER_KEY,paidBy);
+   if($("#expenseMonth").value!==date.slice(0,7))$("#expenseMonth").value=date.slice(0,7);
+   resetExpenseForm();$("#expensePaidBy").value=paidBy;
+   lastRenderedExpenses=null;await loadExpenses();toast("Spesa salvata, riepiloghi riallineati");
+ }catch(e){console.error("Salvataggio spesa:",e);toast(e.message||"Non è stato possibile salvare la spesa")}
+ finally{$("#expenseSaveBtn").disabled=false}
 }
 async function deleteExpense(id){
-  const entry=expenses.find(x=>x.id===id);if(!entry||!workspace)return;
-  if(!confirm("Eliminare la spesa "+entry.title+" ("+moneyEUR(entry.amount)+")?"))return;
-  try{
-    await rpc("shopping_expenses_delete",{p_expense_id:id,p_token:workspace.token});
-    if(expenseEditingId===id)resetExpenseForm();
-    await loadExpenses();toast("Spesa eliminata");
-  }catch(e){console.error("Eliminazione spesa:",e);toast("Impossibile eliminare la spesa")}
+ const entry=expenses.find(x=>x.id===id);if(!entry||!workspace)return;
+ if(budgetSnapshot.archived){toast("Riapri prima l'anno archiviato");return}
+ if(!confirm("Eliminare la spesa "+entry.title+" ("+moneyEUR(entry.amount)+")?"))return;
+ try{
+   await rpc("shopping_expenses_delete",{p_expense_id:id,p_token:workspace.token});
+   if(expenseEditingId===id)resetExpenseForm();
+   lastRenderedExpenses=null;await loadExpenses();toast("Spesa eliminata, totali aggiornati");
+ }catch(e){console.error("Eliminazione spesa:",e);toast(e.message||"Impossibile eliminare la spesa")}
+}
+async function addExpenseCategory(event){
+ if(event)event.preventDefault();
+ if(!workspace)return;
+ const input=$("#newExpenseCategory"),name=input.value.trim();
+ if(!name)return;
+ try{
+   await rpc("shopping_expenses_add_category",{p_list_id:workspace.id,p_token:workspace.token,p_name:name});
+   input.value="";budgetCategoryUsageStamp="";lastRenderedExpenses=null;await loadExpenses();
+   $("#expenseCategory").value=name;toast("Categoria aggiunta");
+ }catch(e){console.error(e);toast(e.message||"Impossibile aggiungere la categoria")}
+}
+async function deleteExpenseCategory(name){
+ if(!workspace)return;
+ const c=(budgetSnapshot.category_usage||[]).find(x=>x.name===name);
+ if(!c||Number(c.used||0)>0){toast("La categoria contiene spese e non può essere eliminata");return}
+ if(!confirm('Eliminare la categoria "'+name+'"?'))return;
+ try{
+   await rpc("shopping_expenses_delete_category",{p_list_id:workspace.id,p_token:workspace.token,p_name:name});
+   budgetCategoryUsageStamp="";lastRenderedExpenses=null;await loadExpenses();toast("Categoria eliminata");
+ }catch(e){console.error(e);toast(e.message||"Impossibile eliminare la categoria")}
+}
+async function setExpenseYearArchive(){
+ if(!workspace)return;
+ const year=expenseSelectedYear(),archived=!!budgetSnapshot.archived;
+ const promptText=archived?'Riaprire il '+year+' per consentire modifiche ai movimenti?':
+   'Archiviare il '+year+'? Le spese resteranno visibili, ma non modificabili finché non riapri l’anno.';
+ if(!confirm(promptText))return;
+ try{
+   await rpc("shopping_expenses_set_archive",{p_list_id:workspace.id,p_token:workspace.token,p_year:year,p_archived:!archived});
+   if(!archived&&expenseEditingId)resetExpenseForm();
+   lastRenderedExpenses=null;await loadExpenses();
+   toast(archived?"Anno riaperto":"Anno archiviato senza eliminare movimenti");
+ }catch(e){console.error(e);toast(e.message||"Impossibile modificare l'archivio")}
 }
 
 function switchTab(which){
@@ -870,7 +1080,7 @@ function renderPendingGroups(){
   root.innerHTML=Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0])).map(([place,items])=>`
     <div class="group">
       <div class="groupTitle">${esc(place)} <span class="pill">${items.length}</span></div>
-      ${items.sort((a,b)=>a.needed_date.localeCompare(b.needed_date)).map(i=>`
+      ${items.sort((a,b)=>a.name.localeCompare(b.name,"it",{sensitivity:"base",numeric:true})||a.needed_date.localeCompare(b.needed_date)).map(i=>`
         <div class="itemRow">
           <button class="check" data-pending-toggle="${i.id}"></button>
           <div style="flex:1">
@@ -1048,7 +1258,19 @@ async function boot(){
   $("#expenseForm").addEventListener("submit",saveExpense);
   $("#expenseCancelEdit").onclick=resetExpenseForm;
   $("#expensesRefresh").onclick=()=>loadExpenses();
-  $("#expenseMonth").onchange=()=>loadExpenses();
+  $("#expenseMonth").onchange=()=>{if(expenseEditingId)resetExpenseForm();loadExpenses()};
+  $("#expenseYear").onchange=()=>{
+    if(expenseEditingId)resetExpenseForm();
+    const month=($("#expenseMonth").value||localDay().slice(0,7)).slice(5);
+    $("#expenseMonth").value=$("#expenseYear").value+"-"+month;
+    lastRenderedExpenses=null;loadExpenses();
+  };
+  $("#expenseCurrentYearBtn").onclick=()=>{
+    const now=localDay().slice(0,7);$("#expenseMonth").value=now;lastRenderedExpenses=null;loadExpenses();
+  };
+  $("#expenseArchiveBtn").onclick=setExpenseYearArchive;
+  $("#newExpenseCategoryForm").addEventListener("submit",addExpenseCategory);
+  $("#expenseChartCategory").onchange=renderBudgetChart;
   $("#addPlaceBtn").onclick=addPlace;
   $("#placeInput").addEventListener("keydown",e=>{if(e.key==="Enter")addPlace()});
   $("#addProductBtn").onclick=addProduct;
