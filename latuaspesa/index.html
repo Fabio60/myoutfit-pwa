@@ -1657,6 +1657,7 @@ async function boot(){
   if(hasWorkspace)await load();
   poll=setInterval(()=>{if(workspace&&document.visibilityState==="visible")load();
     if(workspace&&!$("#expensesPanel").classList.contains("hidden")&&Date.now()-lastExpenseFetch>12000)loadExpenses(true);
+    if(workspace&&!$("#expensesPanel").classList.contains("hidden")&&Date.now()-budgetDetailLastFetch>45000)void loadBudgetCategoryDetail(true);
   },4000);
   window.addEventListener("focus",()=>{if(workspace)load();if(workspace&&!$("#expensesPanel").classList.contains("hidden"))loadExpenses(true)});
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
