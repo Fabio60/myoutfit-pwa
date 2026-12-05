@@ -1211,7 +1211,7 @@ function budgetReportRange(){
    throw Error("Il report può coprire al massimo cinque anni");
  return {from,to,label,type};
 }
-function budgetReportSummary(data){
+function budgetReportSummary(data,range){
  const rows=Array.isArray(data.items)?data.items.slice():[];
  rows.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.category).localeCompare(String(b.category),"it")||String(a.title).localeCompare(String(b.title),"it"));
  const byCategory=expenseTotals(rows,"category"),byPerson=expenseTotals(rows,"paid_by");
@@ -1219,6 +1219,17 @@ function budgetReportSummary(data){
  for(const entry of rows){
    const key=String(entry.date).slice(0,7);
    months.set(key,(months.get(key)||0)+amountCents(entry));
+ }
+ if(range&&range.from&&range.to){
+   // Mantieni visibili anche i mesi a zero: confronto corretto tra periodi.
+   let yr=Number(range.from.slice(0,4)),mo=Number(range.from.slice(5,7));
+   const last=range.to.slice(0,7);
+   for(let i=0;i<65;i++){
+     const key=String(yr)+"-"+String(mo).padStart(2,"0");
+     if(key>last)break;
+     if(!months.has(key))months.set(key,0);
+     if(++mo>12){yr++;mo=1}
+   }
  }
  const byMonth=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
  return {rows,byCategory,byPerson,byMonth,totalCents:rows.reduce((a,b)=>a+amountCents(b),0)};
