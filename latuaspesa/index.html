@@ -110,6 +110,22 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 .familyBarAmount{text-align:right;font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:390px){.familyLine{grid-template-columns:16px minmax(0,1fr) 78px;gap:4px}.familyBarAmount{font-size:11px}.familyAnnualAmount{font-size:18px}}
 
+
+/* Bilancio v36: dettaglio delle spese per periodo, categoria e familiare */
+.budgetDetailPeriod{font-weight:750;color:#24647a;font-size:13px;margin:12px 0 7px}
+.budgetDetailSummary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-radius:12px;background:#edf5fa;font-size:13px;margin:12px 0}
+.budgetDetailSummary strong{font-size:21px;color:#18638f;white-space:nowrap;font-variant-numeric:tabular-nums}
+.budgetDetailGroup{margin:12px 0 14px;border:1px solid #e3e7ed;border-radius:14px;overflow:hidden}
+.budgetDetailHeader{padding:12px;background:#f3f6fa;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.budgetDetailHeader b{min-width:0;overflow-wrap:anywhere}
+.budgetDetailHeader strong{white-space:nowrap;font-size:14px}
+.budgetDetailRow{padding:10px 12px;border-top:1px solid #e9edf0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.budgetDetailRowName{font-weight:650;font-size:14px;overflow-wrap:anywhere}
+.budgetDetailRowInfo{margin-top:4px;font-size:12px;color:#777881;overflow-wrap:anywhere;line-height:1.4}
+.budgetDetailRowAmount{font-weight:750;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.budgetDetailRowNote{font-size:12px;color:#62646c;margin-top:3px;overflow-wrap:anywhere}
+@media(max-width:390px){.budgetDetailSummary strong{font-size:18px}.budgetDetailHeader{font-size:13px}}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -238,6 +254,45 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
   </div>
 
   <div id="expensesPanel" class="tabPanel hidden">
+    <div class="card" id="expenseFormCard">
+      <div class="sectionTitle" id="expenseFormTitle">Aggiungi una spesa</div>
+      <form id="expenseForm">
+        <label for="expenseTitle">Voce di spesa</label>
+        <input id="expenseTitle" class="field" required maxlength="150" placeholder="Es. Supermercato, bolletta luce…">
+        <div class="grid2" style="margin-top:12px">
+          <div>
+            <label for="expenseAmount">Importo (€)</label>
+            <input id="expenseAmount" class="field" inputmode="decimal" type="text" required placeholder="0,00" autocomplete="off">
+          </div>
+          <div>
+            <label for="expenseDate">Data</label>
+            <input id="expenseDate" class="field" type="date" required>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          <div>
+            <label for="expenseCategory">Categoria</label>
+            <select id="expenseCategory" class="field">
+              <option>Alimentari</option><option>Casa</option><option>Bollette</option>
+              <option>Trasporti</option><option>Salute</option><option>Tempo libero</option><option>Altro</option>
+            </select>
+          </div>
+          <div>
+            <label for="expensePaidBy">Pagato da</label>
+            <input id="expensePaidBy" class="field" required maxlength="70" placeholder="Nome familiare" autocomplete="nickname">
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <label for="expenseNote">Note (facoltative)</label>
+          <textarea id="expenseNote" class="field" rows="2" maxlength="1000" placeholder="Dettagli della spesa…"></textarea>
+        </div>
+        <div style="height:12px"></div>
+        <button id="expenseSaveBtn" class="btn full" type="submit">Registra spesa</button>
+        <button id="expenseCancelEdit" class="btn secondary full hidden" type="button" style="margin-top:8px">Annulla modifica</button>
+      </form>
+    </div>
+
+
     <div class="card">
       <div class="sectionTitle">Bilancio familiare</div>
       <div class="muted small">Tutti i familiari con il link condiviso possono registrare e consultare le spese. Gli importi sono separati dai prodotti della lista.</div>
@@ -322,47 +377,26 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
           <div><label for="budgetReportTo">Al</label><input class="field" type="date" id="budgetReportTo"></div>
         </div></div>
       </div>
+      <div style="margin-top:12px">
+        <label for="budgetDetailPayer">Familiare</label>
+        <select id="budgetDetailPayer" class="field" aria-label="Filtra le spese per familiare">
+          <option value="">Tutti i familiari</option>
+        </select>
+      </div>
       <div class="reportActionRow"><button id="budgetReportPdfBtn" type="button" class="btn">Scarica PDF</button>
         <button id="budgetReportPrintBtn" type="button" class="btn secondary">Stampa</button></div>
       <div id="budgetReportStatus" class="reportReady" role="status"></div>
     </div>
 
-    <div class="card" id="expenseFormCard">
-      <div class="sectionTitle" id="expenseFormTitle">Aggiungi una spesa</div>
-      <form id="expenseForm">
-        <label for="expenseTitle">Voce di spesa</label>
-        <input id="expenseTitle" class="field" required maxlength="150" placeholder="Es. Supermercato, bolletta luce…">
-        <div class="grid2" style="margin-top:12px">
-          <div>
-            <label for="expenseAmount">Importo (€)</label>
-            <input id="expenseAmount" class="field" inputmode="decimal" type="text" required placeholder="0,00" autocomplete="off">
-          </div>
-          <div>
-            <label for="expenseDate">Data</label>
-            <input id="expenseDate" class="field" type="date" required>
-          </div>
-        </div>
-        <div class="grid2" style="margin-top:12px">
-          <div>
-            <label for="expenseCategory">Categoria</label>
-            <select id="expenseCategory" class="field">
-              <option>Alimentari</option><option>Casa</option><option>Bollette</option>
-              <option>Trasporti</option><option>Salute</option><option>Tempo libero</option><option>Altro</option>
-            </select>
-          </div>
-          <div>
-            <label for="expensePaidBy">Pagato da</label>
-            <input id="expensePaidBy" class="field" required maxlength="70" placeholder="Nome familiare" autocomplete="nickname">
-          </div>
-        </div>
-        <div style="margin-top:12px">
-          <label for="expenseNote">Note (facoltative)</label>
-          <textarea id="expenseNote" class="field" rows="2" maxlength="1000" placeholder="Dettagli della spesa…"></textarea>
-        </div>
-        <div style="height:12px"></div>
-        <button id="expenseSaveBtn" class="btn full" type="submit">Registra spesa</button>
-        <button id="expenseCancelEdit" class="btn secondary full hidden" type="button" style="margin-top:8px">Annulla modifica</button>
-      </form>
+
+
+    <div class="card" id="budgetCategoryDetailCard">
+      <div class="sectionTitle">Elenco spese per categoria e familiare</div>
+      <div class="muted small">La lista usa il periodo selezionato in «Report PDF e stampa» e il filtro per familiare. Per ogni categoria mostra tutte le voci e il subtotale.</div>
+      <div id="budgetCategoryDetailPeriod" class="budgetDetailPeriod"></div>
+      <div id="budgetCategoryDetailStatus" class="muted small" role="status"></div>
+      <div id="budgetCategoryDetailSummary" class="budgetDetailSummary"></div>
+      <div id="budgetCategoryDetailGroups"></div>
     </div>
 
     <div class="card">
