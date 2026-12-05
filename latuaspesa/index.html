@@ -697,7 +697,7 @@ function shiftHistoryMonth(delta){
 
 // Area Spese familiari. Stesso workspace e token della lista, nessun accesso diretto alle tabelle.
 const EXPENSE_PAYER_KEY="latuaspesa_expenses_payer_name_v1";
-let expenses=[],expenseEditingId=null,expenseFetching=false,lastExpenseFetch=0;
+let expenses=[],expenseEditingId=null,expenseFetching=false,expenseReloadQueued=false,lastExpenseFetch=0;
 const moneyEUR=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(Number(n)||0);
 function localDay(){
   const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -731,7 +731,8 @@ function renderExpenses(){
   box.querySelectorAll("[data-expense-delete]").forEach(b=>b.onclick=()=>deleteExpense(b.dataset.expenseDelete));
 }
 async function loadExpenses(silent=false){
-  if(!workspace||expenseFetching)return;
+  if(!workspace)return;
+  if(expenseFetching){expenseReloadQueued=true;return}
   const month=$("#expenseMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return;
   expenseFetching=true;
   if(!silent)$("#expensesLoading").textContent="Aggiornamento in corso…";
@@ -741,7 +742,10 @@ async function loadExpenses(silent=false){
     expenses=Array.isArray(rows)?rows:[];renderExpenses();lastExpenseFetch=Date.now();
     $("#expensesLoading").textContent="Aggiornato ora · Spazio "+workspaceCode();
   }catch(e){console.error("Spese familiari:",e);$("#expensesLoading").textContent="Impossibile aggiornare le spese.";if(!silent)toast("Errore di sincronizzazione spese")}
-  finally{expenseFetching=false}
+  finally{
+    expenseFetching=false;
+    if(expenseReloadQueued){expenseReloadQueued=false;loadExpenses(true)}
+  }
 }
 function resetExpenseForm(){
   expenseEditingId=null;$("#expenseFormTitle").textContent="Aggiungi una spesa";
