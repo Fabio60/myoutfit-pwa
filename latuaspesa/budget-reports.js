@@ -171,6 +171,10 @@ async function createBudgetReport(mode){
  if(!workspace||budgetReportBusy)return;
  let target=null,range;
  try{range=budgetReportRange()}catch(e){toast(e.message);return}
+ // Usa lo stesso familiare dell'elenco dettagliato.
+ const selectedMember=$("#budgetDetailPayer").value;
+ const memberName=[...$("#budgetDetailPayer").options].find(o=>o.value===selectedMember)?.textContent||"Familiare";
+ if(selectedMember)range.label+=" · "+memberName;
  if(mode==="print"){
    target=window.open("","_blank");
    if(!target){toast("Consenti l'apertura della finestra di stampa");return}
@@ -183,6 +187,11 @@ async function createBudgetReport(mode){
  try{
    const data=await rpc("shopping_expenses_report",{p_list_id:workspace.id,p_token:workspace.token,p_from:range.from,p_to:range.to});
    if(!data||!Array.isArray(data.items))throw Error("Il report non contiene dati validi");
+   if(selectedMember){
+     data.items=budgetDetailRowsForPayer(data.items,selectedMember);
+     data.count=data.items.length;
+     data.total=data.items.reduce((sum,e)=>sum+amountCents(e),0)/100;
+   }
    if(mode==="print"){
      target.document.open();target.document.write(reportHtmlPage(data,range));target.document.close();
      target.focus();
@@ -191,7 +200,8 @@ async function createBudgetReport(mode){
    }else{
      const jsPDF=await ensureBudgetPdfLibrary();
      const pdf=buildBudgetPdf(data,range,jsPDF);
-     const safeName="LaTuaSpesa_Bilancio_"+range.type+"_"+range.from+"_"+range.to+".pdf";
+     const suffix=selectedMember?"_"+memberName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"_").slice(0,36):"";
+     const safeName="LaTuaSpesa_Bilancio_"+range.type+"_"+range.from+"_"+range.to+suffix+".pdf";
      pdf.save(safeName);
      $("#budgetReportStatus").textContent="PDF generato: "+data.items.length+" movimenti, totale "+moneyEUR(data.total)+".";
    }
