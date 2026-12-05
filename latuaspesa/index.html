@@ -323,29 +323,6 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
     </div>
 
 
-    <div class="card" id="budgetChartCard">
-      <div class="sectionTitle">Andamento mensile</div>
-      <div class="muted small" style="margin-bottom:12px">Grafico a barre: confronta i 12 mesi, con colori distinti per categoria. Tocca un mese per vedere i movimenti.</div>
-      <label for="expenseChartCategory">Confronta categoria</label>
-      <select class="field" id="expenseChartCategory" aria-label="Categoria del grafico"><option value="">Tutte le categorie</option></select>
-      <div id="expensesChart" style="margin-top:12px" role="group" aria-label="Grafico mensile delle spese"></div>
-      <div id="expenseChartLegend" class="budgetLegend"></div>
-      <div id="expenseCompare" class="budgetCompare"></div>
-    </div>
-
-
-
-    <div class="card" id="budgetFamilyChartCard">
-      <div class="sectionTitle">Confronto tra familiari</div>
-      <div class="muted small">Due barre per mese, una per ogni familiare: confronta quanto ha pagato ciascuno. Tocca un mese per aprirne i movimenti.</div>
-      <div id="budgetFamilyAnnual" class="familyAnnualGrid"></div>
-      <div id="budgetFamilyAnnualCompare" class="budgetCompare"></div>
-      <div id="budgetFamilyLegend" class="budgetLegend"></div>
-      <div id="budgetFamilyChart" style="margin-top:12px" role="group" aria-label="Confronto mensile delle spese per familiare"></div>
-      <div id="budgetFamilyCompare" class="budgetCompare"></div>
-      <div class="reportSmall">Le barre rappresentano chi ha pagato, non chi ha registrato il movimento. Non indicano crediti o debiti tra familiari.</div>
-    </div>
-
     <div class="card" id="budgetReportsCard">
       <div class="sectionTitle">Report PDF e stampa</div>
       <div class="muted small">Esporta il bilancio con totali, categorie, familiari, andamento mensile e dettaglio delle singole spese. Adatto anche alla stampa su A4.</div>
@@ -397,6 +374,30 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
       <div id="budgetCategoryDetailStatus" class="muted small" role="status"></div>
       <div id="budgetCategoryDetailSummary" class="budgetDetailSummary"></div>
       <div id="budgetCategoryDetailGroups"></div>
+    </div>
+
+
+    <div class="card" id="budgetChartCard">
+      <div class="sectionTitle">Andamento mensile</div>
+      <div class="muted small" style="margin-bottom:12px">Grafico a barre: confronta i 12 mesi, con colori distinti per categoria. Tocca un mese per vedere i movimenti.</div>
+      <label for="expenseChartCategory">Confronta categoria</label>
+      <select class="field" id="expenseChartCategory" aria-label="Categoria del grafico"><option value="">Tutte le categorie</option></select>
+      <div id="expensesChart" style="margin-top:12px" role="group" aria-label="Grafico mensile delle spese"></div>
+      <div id="expenseChartLegend" class="budgetLegend"></div>
+      <div id="expenseCompare" class="budgetCompare"></div>
+    </div>
+
+
+
+    <div class="card" id="budgetFamilyChartCard">
+      <div class="sectionTitle">Confronto tra familiari</div>
+      <div class="muted small">Due barre per mese, una per ogni familiare: confronta quanto ha pagato ciascuno. Tocca un mese per aprirne i movimenti.</div>
+      <div id="budgetFamilyAnnual" class="familyAnnualGrid"></div>
+      <div id="budgetFamilyAnnualCompare" class="budgetCompare"></div>
+      <div id="budgetFamilyLegend" class="budgetLegend"></div>
+      <div id="budgetFamilyChart" style="margin-top:12px" role="group" aria-label="Confronto mensile delle spese per familiare"></div>
+      <div id="budgetFamilyCompare" class="budgetCompare"></div>
+      <div class="reportSmall">Le barre rappresentano chi ha pagato, non chi ha registrato il movimento. Non indicano crediti o debiti tra familiari.</div>
     </div>
 
     <div class="card">
