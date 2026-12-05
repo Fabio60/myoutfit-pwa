@@ -1,0 +1,172 @@
+/* LaTuaSpesa - Report v34. Il documento e creato sul telefono, non caricato su server esterni. */
+function reportTableHtml(title,groups){
+ if(!groups.length)return "<h2>"+esc(title)+"</h2><p>Nessun dato.</p>";
+ return "<h2>"+esc(title)+"</h2><table><thead><tr><th>Descrizione</th><th class='num'>Totale</th></tr></thead><tbody>"
+   +groups.map(([name,cents])=>"<tr><td>"+esc(name)+"</td><td class='num'>"+esc(moneyEUR(cents/100))+"</td></tr>").join("")
+   +"</tbody></table>";
+}
+function reportHtmlPage(report,range){
+ const s=budgetReportSummary(report);
+ const max=Math.max(1,...s.byMonth.map(x=>x[1]));
+ const bars=s.byMonth.length
+   ?s.byMonth.map(([month,cents])=>"<div class='barrow'><span>"+esc(month)+"</span><div class='track'><div style='width:"+((cents/max)*100).toFixed(2)+"%'></div></div><b>"+esc(moneyEUR(cents/100))+"</b></div>").join("")
+   :"<p>Nessun movimento nel periodo.</p>";
+ const rows=s.rows.length?s.rows.map(e=>"<tr><td>"+esc(fmtDate(e.date))+"</td><td>"+esc(e.title)
+   +(e.note?"<small>Nota: "+esc(e.note)+"</small>":"")+"</td><td>"+esc(e.category)
+   +"</td><td>"+esc(e.paid_by)+"</td><td class='num'>"+esc(moneyEUR(e.amount))+"</td></tr>").join("")
+   :"<tr><td colspan='5'>Nessun movimento registrato.</td></tr>";
+ const style="@page{size:A4;margin:16mm 13mm}body{font-family:Arial,Helvetica,sans-serif;color:#1c3135;margin:0;font-size:11px}"
+   +"h1{font-size:22px;margin:0 0 7px;color:#115e69}h2{font-size:15px;color:#12545e;margin:20px 0 7px;border-bottom:1px solid #d5e0e0;padding-bottom:5px}"
+   +"p{line-height:1.45}small{display:block;color:#697c7f;font-size:9px;margin-top:3px}.subtitle{color:#667c81}"
+   +".summary{background:#f0f7f8;padding:14px;border:1px solid #d5e5e7;border-radius:7px;display:flex;justify-content:space-between;margin:16px 0}"
+   +".summary strong{font-size:20px;color:#115e69}.summary span{font-size:12px}"
+   +"table{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0 16px}th,td{border-bottom:1px solid #e5eeee;text-align:left;padding:7px 5px;vertical-align:top;word-break:break-word}"
+   +"th{background:#e8f2f3;color:#234e55}.num{text-align:right;white-space:nowrap}tr{break-inside:avoid;page-break-inside:avoid}"
+   +".barrow{display:grid;grid-template-columns:73px 1fr 88px;gap:12px;align-items:center;margin:5px 0;break-inside:avoid}.barrow b{text-align:right;font-size:10px}"
+   +".track{height:13px;background:#edf2f2;border-radius:4px;overflow:hidden}.track div{height:100%;background:#167f93}"
+   +".meta{border-top:1px solid #ddd;padding-top:8px;margin-top:24px;color:#8a9597;font-size:9px}@media print{a{color:inherit}}";
+ return "<!doctype html><html lang='it'><head><meta charset='utf-8'><title>LaTuaSpesa - "+esc(range.label)+"</title><style>"+style+"</style></head><body>"
+   +"<h1>LaTuaSpesa · Bilancio familiare</h1><p class='subtitle'>"+esc(range.label)+" · "+esc(fmtDate(range.from))+" - "+esc(fmtDate(range.to))+"</p>"
+   +"<div class='summary'><span>Spesa totale<br><strong>"+esc(moneyEUR(s.totalCents/100))+"</strong></span><span>Movimenti registrati<br><strong>"+s.rows.length+"</strong></span></div>"
+   +reportTableHtml("Spese per categoria",s.byCategory)
+   +reportTableHtml("Spese per familiare",s.byPerson)
+   +"<h2>Confronto tra mesi</h2>"+bars
+   +"<h2>Elenco analitico dei movimenti</h2><table><thead><tr><th style='width:16%'>Data</th><th style='width:31%'>Voce / nota</th><th style='width:19%'>Categoria</th><th style='width:17%'>Pagato da</th><th class='num' style='width:17%'>Importo</th></tr></thead><tbody>"+rows+"</tbody></table>"
+   +"<p class='meta'>Report generato il "+esc(new Date().toLocaleString("it-IT"))+" · LaTuaSpesa · Il documento contiene solo i movimenti registrati nel periodo selezionato.</p></body></html>";
+}
+let budgetPdfLibraryPromise=null;
+function ensureBudgetPdfLibrary(){
+ if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
+ if(budgetPdfLibraryPromise)return budgetPdfLibraryPromise;
+ budgetPdfLibraryPromise=new Promise((resolve,reject)=>{
+   const script=document.createElement("script");
+   script.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js";
+   script.async=true;
+   script.onload=()=>window.jspdf?.jsPDF?resolve(window.jspdf.jsPDF):reject(Error("Libreria PDF non disponibile"));
+   script.onerror=()=>reject(Error("Impossibile caricare il generatore PDF. Verifica la connessione o usa Stampa."));
+   document.head.appendChild(script);
+ }).catch(err=>{budgetPdfLibraryPromise=null;throw err});
+ return budgetPdfLibraryPromise;
+}
+function buildBudgetPdf(report,range,jsPDF){
+ const s=budgetReportSummary(report),doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+ doc.setProperties({title:"LaTuaSpesa - "+range.label,subject:"Rendiconto bilancio familiare",author:"LaTuaSpesa"});
+ const left=15,right=195,usable=right-left;
+ let y=17;
+ function ensureSpace(height){if(y+height>272){doc.addPage();y=17}}
+ function textLine(content,size=10,bold=false,color=[29,50,54]){
+   doc.setFont("helvetica",bold?"bold":"normal");
+   doc.setFontSize(size);doc.setTextColor(...color);
+   const lines=doc.splitTextToSize(reportPdfText(content),usable);
+   ensureSpace(lines.length*(size*.36+2)+3);
+   doc.text(lines,left,y);y+=lines.length*(size*.36+2)+3;
+ }
+ function section(title){
+   ensureSpace(14);y+=3;doc.setDrawColor(192,213,218);doc.line(left,y,right,y);y+=6;textLine(title,13,true,[20,96,109]);
+ }
+ function groupRows(rows){
+   if(!rows.length){textLine("Nessun dato nel periodo",9);return}
+   doc.setFontSize(9);
+   for(const [name,cents] of rows){
+     const label=doc.splitTextToSize(reportPdfText(name),124);
+     ensureSpace(Math.max(6,label.length*4.4+1));
+     doc.setFont("helvetica","normal");doc.setTextColor(45,64,69);doc.text(label,left,y);
+     doc.setFont("helvetica","bold");doc.text(reportPdfMoney(cents),right,y,{align:"right"});
+     y+=Math.max(6,label.length*4.4+1);
+   }
+ }
+ doc.setFillColor(232,246,247);doc.rect(0,0,210,47,"F");
+ textLine("LaTuaSpesa | Bilancio familiare",18,true,[14,98,108]);
+ textLine(range.label,11,true,[40,79,86]);
+ textLine(fmtDate(range.from)+" - "+fmtDate(range.to),9,false,[78,96,99]);
+ y=Math.max(y,53);
+ textLine("TOTALE: "+reportPdfMoney(s.totalCents)+"   |   MOVIMENTI: "+s.rows.length,12,true,[21,95,107]);
+ section("Totali per categoria");groupRows(s.byCategory);
+ section("Totali per familiare");groupRows(s.byPerson);
+ section("Andamento mensile");
+ const max=Math.max(1,...s.byMonth.map(x=>x[1]));
+ if(!s.byMonth.length)textLine("Nessun movimento nel periodo",9);
+ for(const [month,cents] of s.byMonth){
+   ensureSpace(8);
+   doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(35,59,61);
+   doc.text(reportPdfText(month),left,y);
+   doc.setFillColor(234,241,243);doc.roundedRect(50,y-4,85,4,1,1,"F");
+   if(cents>0){doc.setFillColor(22,126,150);doc.roundedRect(50,y-4,Math.max(1,85*cents/max),4,1,1,"F")}
+   doc.setFont("helvetica","bold");doc.text(reportPdfMoney(cents),right,y,{align:"right"});
+   y+=7;
+ }
+ section("Dettaglio spese");
+ function detailHeader(){
+   ensureSpace(11);
+   doc.setFillColor(229,242,244);doc.rect(left,y-5,usable,8,"F");
+   doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(36,70,76);
+   doc.text("Data",15,y);doc.text("Voce / nota",36,y);doc.text("Categoria",105,y);
+   doc.text("Pagato da",142,y);doc.text("Importo",195,y,{align:"right"});
+   y+=8;
+ }
+ detailHeader();
+ if(!s.rows.length)textLine("Nessuna spesa registrata in questo periodo.",9);
+ for(const e of s.rows){
+   doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor(34,53,58);
+   const desc=reportPdfText(e.title)+(e.note?" | Nota: "+reportPdfText(e.note):"");
+   const cols=[
+     doc.splitTextToSize(reportPdfText(fmtDate(e.date)),19),
+     doc.splitTextToSize(desc,65),
+     doc.splitTextToSize(reportPdfText(e.category),34),
+     doc.splitTextToSize(reportPdfText(e.paid_by),24)
+   ];
+   const rh=Math.max(7,...cols.map(x=>x.length*3.4+3));
+   if(y+rh>272){doc.addPage();y=17;detailHeader()}
+   doc.text(cols[0],15,y);doc.text(cols[1],36,y);
+   doc.text(cols[2],105,y);doc.text(cols[3],142,y);
+   doc.text(reportPdfMoney(amountCents(e)),195,y,{align:"right"});
+   y+=rh;doc.setDrawColor(228,235,237);doc.line(left,y-2,right,y-2);
+ }
+ const pages=doc.getNumberOfPages();
+ for(let page=1;page<=pages;page++){
+   doc.setPage(page);doc.setDrawColor(190,207,211);doc.line(left,280,right,280);
+   doc.setFont("helvetica","normal");doc.setTextColor(98,116,122);doc.setFontSize(8);
+   doc.text("LaTuaSpesa - Report "+reportPdfText(range.label),left,286);
+   doc.text("Pagina "+page+" / "+pages,right,286,{align:"right"});
+ }
+ return doc;
+}
+let budgetReportBusy=false;
+async function createBudgetReport(mode){
+ if(!workspace||budgetReportBusy)return;
+ let target=null,range;
+ try{range=budgetReportRange()}catch(e){toast(e.message);return}
+ if(mode==="print"){
+   target=window.open("","_blank");
+   if(!target){toast("Consenti l'apertura della finestra di stampa");return}
+   target.document.write("<!doctype html><title>Preparazione report...</title><p>Preparazione report LaTuaSpesa...</p>");
+   target.document.close();
+ }
+ budgetReportBusy=true;
+ $("#budgetReportPdfBtn").disabled=true;$("#budgetReportPrintBtn").disabled=true;
+ $("#budgetReportStatus").textContent="Preparazione report in corso...";
+ try{
+   const data=await rpc("shopping_expenses_report",{p_list_id:workspace.id,p_token:workspace.token,p_from:range.from,p_to:range.to});
+   if(!data||!Array.isArray(data.items))throw Error("Il report non contiene dati validi");
+   if(mode==="print"){
+     target.document.open();target.document.write(reportHtmlPage(data,range));target.document.close();
+     target.focus();
+     setTimeout(()=>{if(!target.closed)target.print()},350);
+     $("#budgetReportStatus").textContent="Report pronto per la stampa: "+data.items.length+" movimenti.";
+   }else{
+     const jsPDF=await ensureBudgetPdfLibrary();
+     const pdf=buildBudgetPdf(data,range,jsPDF);
+     const safeName="LaTuaSpesa_Bilancio_"+range.type+"_"+range.from+"_"+range.to+".pdf";
+     pdf.save(safeName);
+     $("#budgetReportStatus").textContent="PDF generato: "+data.items.length+" movimenti, totale "+moneyEUR(data.total)+".";
+   }
+ }catch(e){
+   if(target&&!target.closed)target.close();
+   console.error("Report bilancio:",e);
+   $("#budgetReportStatus").textContent="Report non generato: "+(e.message||"errore di connessione");
+   toast("Impossibile generare il report");
+ }finally{
+   budgetReportBusy=false;
+   $("#budgetReportPdfBtn").disabled=false;$("#budgetReportPrintBtn").disabled=false;
+ }
+}
