@@ -527,6 +527,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 
 <div id="toast" class="toast hidden"></div>
 
+<script src="./budget-details.js"></script>
 <script>
 const SUPABASE_URL="https://bqdwkxxdkoimqvyuuijz.supabase.co";
 const SUPABASE_KEY="sb_publishable_waNH0xJIs-giJ7YNsXV-sw_t_H_UtS5";
@@ -1123,6 +1124,7 @@ function selectExpenseMonth(yyyymm){
  if(yyyymm===$("#expenseMonth").value)return;
  if(expenseEditingId)resetExpenseForm();
  $("#expenseMonth").value=yyyymm;
+ syncBudgetDetailMonth();
  // La selezione di un altro mese usa lo snapshot già scaricato, senza chiamate extra.
  lastRenderedExpenses=JSON.stringify(budgetSnapshot)+":"+yyyymm;
  renderBudgetDashboard();
@@ -1191,7 +1193,7 @@ async function saveExpense(event){
    localStorage.setItem(EXPENSE_PAYER_KEY,paidBy);
    if($("#expenseMonth").value!==date.slice(0,7))$("#expenseMonth").value=date.slice(0,7);
    resetExpenseForm();$("#expensePaidBy").value=paidBy;
-   lastRenderedExpenses=null;await loadExpenses();toast("Spesa salvata, riepiloghi riallineati");
+   lastRenderedExpenses=null;await loadExpenses();void loadBudgetCategoryDetail(true);toast("Spesa salvata, riepiloghi riallineati");
  }catch(e){console.error("Salvataggio spesa:",e);toast(e.message||"Non è stato possibile salvare la spesa")}
  finally{$("#expenseSaveBtn").disabled=false}
 }
@@ -1202,7 +1204,7 @@ async function deleteExpense(id){
  try{
    await rpc("shopping_expenses_delete",{p_expense_id:id,p_token:workspace.token});
    if(expenseEditingId===id)resetExpenseForm();
-   lastRenderedExpenses=null;await loadExpenses();toast("Spesa eliminata, totali aggiornati");
+   lastRenderedExpenses=null;await loadExpenses();void loadBudgetCategoryDetail(true);toast("Spesa eliminata, totali aggiornati");
  }catch(e){console.error("Eliminazione spesa:",e);toast(e.message||"Impossibile eliminare la spesa")}
 }
 async function addExpenseCategory(event){
@@ -1279,6 +1281,7 @@ async function resetBudgetMonth(){
    if(expenseEditingId)resetExpenseForm();
    lastRenderedExpenses=null;
    await loadExpenses();
+   void loadBudgetCategoryDetail(true);
    toast("Azzerato "+name+": "+Number(res.deleted||0)+" spese eliminate");
  }catch(e){
    console.error("Reset mensile:",e);
@@ -1295,6 +1298,11 @@ function initBudgetReportUI(){
  $("#budgetReportFrom").value=current+"-01";
  $("#budgetReportTo").value=localDay();
  $("#budgetReportType").onchange=updateBudgetReportOptions;
+ for(const id of ["budgetReportMonth","budgetReportYear","budgetReportQuarter",
+   "budgetReportHalf","budgetReportFrom","budgetReportTo"]){
+   $("#"+id).onchange=()=>{void loadBudgetCategoryDetail()};
+ }
+ $("#budgetDetailPayer").onchange=renderBudgetCategoryDetail;
  $("#budgetReportPdfBtn").onclick=()=>createBudgetReport("pdf");
  $("#budgetReportPrintBtn").onclick=()=>createBudgetReport("print");
  $("#budgetResetMonthBtn").onclick=resetBudgetMonth;
@@ -1308,6 +1316,7 @@ function updateBudgetReportOptions(){
  $("#reportHalfGroup").classList.toggle("hidden",type!=="half");
  $("#reportCustomGroup").classList.toggle("hidden",type!=="custom");
  $("#budgetReportStatus").textContent="";
+ void loadBudgetCategoryDetail();
 }
 function budgetDate(y,m,day){
  return String(y)+"-"+String(m).padStart(2,"0")+"-"+String(day).padStart(2,"0");
@@ -1393,7 +1402,7 @@ function switchTab(which){
   if(which==="history"){renderHistoryCalendar();renderHistoryByDate();}
   if(which==="places")renderPlaces();
   if(which==="recipes")renderRecipePlaceSelect();
-  if(which==="expenses")loadExpenses();
+  if(which==="expenses"){void loadExpenses();void loadBudgetCategoryDetail()}
 }
 async function finishShopping(){
   const currentBought=state.items.filter(i=>i.purchased&&!i.archived_at).length;
@@ -1599,17 +1608,17 @@ async function boot(){
   $("#expenseForm").addEventListener("submit",saveExpense);
   $("#expenseCancelEdit").onclick=resetExpenseForm;
   $("#expensesRefresh").onclick=()=>loadExpenses();
-  $("#expenseMonth").onchange=()=>{if(expenseEditingId)resetExpenseForm();loadExpenses()};
+  $("#expenseMonth").onchange=()=>{if(expenseEditingId)resetExpenseForm();loadExpenses();syncBudgetDetailMonth()};
   $("#expenseYear").onchange=()=>{
     const month=($("#expenseMonth").value||localDay().slice(0,7)).slice(5);
     $("#expenseMonth").value=$("#expenseYear").value+"-"+month;
     if(expenseEditingId)resetExpenseForm();
-    lastRenderedExpenses=null;loadExpenses();
+    lastRenderedExpenses=null;loadExpenses();syncBudgetDetailMonth();
   };
   $("#expenseCurrentYearBtn").onclick=()=>{
     const now=localDay().slice(0,7);$("#expenseMonth").value=now;
     if(expenseEditingId)resetExpenseForm();
-    lastRenderedExpenses=null;loadExpenses();
+    lastRenderedExpenses=null;loadExpenses();syncBudgetDetailMonth();
   };
   $("#expenseArchiveBtn").onclick=setExpenseYearArchive;
   $("#newExpenseCategoryForm").addEventListener("submit",addExpenseCategory);
