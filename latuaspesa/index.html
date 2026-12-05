@@ -1100,6 +1100,137 @@ async function setExpenseYearArchive(){
  }catch(e){console.error(e);toast(e.message||"Impossibile modificare l'archivio")}
 }
 
+
+// Bilancio v34: azzeramento e intervalli di report. Nessuna cancellazione dello storico acquisti.
+function budgetMonthRows(){
+ const month=$("#expenseMonth").value;
+ return (budgetSnapshot.items||[]).filter(e=>String(e.date).slice(0,7)===month);
+}
+function budgetMonthTitle(month){
+ if(!/^\d{4}-\d{2}$/.test(month))return month;
+ const [year,num]=month.split("-").map(Number);
+ return new Intl.DateTimeFormat("it-IT",{month:"long",year:"numeric"}).format(new Date(year,num-1,1));
+}
+function updateBudgetMonthReset(){
+ const rows=budgetMonthRows(),locked=!!budgetSnapshot.archived;
+ const btn=$("#budgetResetMonthBtn");
+ const total=rows.reduce((s,e)=>s+amountCents(e),0);
+ btn.disabled=locked||!rows.length;
+ $("#budgetResetInfo").textContent=locked
+   ?"L'anno "+expenseSelectedYear()+" è archiviato. Per azzerare un mese devi prima riaprirlo."
+   :(rows.length+" movimenti in "+budgetMonthTitle($("#expenseMonth").value)+" · "+moneyEUR(total/100));
+}
+let budgetResetBusy=false;
+async function resetBudgetMonth(){
+ if(!workspace||budgetResetBusy)return;
+ if(budgetSnapshot.archived){toast("Impossibile azzerare un anno archiviato");return}
+ const month=$("#expenseMonth").value,rows=budgetMonthRows();
+ const count=rows.length,totalCents=rows.reduce((s,e)=>s+amountCents(e),0);
+ if(!count){toast("Nessuna spesa nel mese selezionato");return}
+ const name=budgetMonthTitle(month),sum=moneyEUR(totalCents/100);
+ if(!confirm("1ª CONFERMA\n\nVuoi azzerare "+name+"?\nSaranno eliminate "+count+" spese, per un totale di "+sum+".\n\nIl bilancio degli altri mesi non sarà modificato."))return;
+ if(!confirm("2ª CONFERMA - ELIMINAZIONE DEFINITIVA\n\nConfermi la cancellazione IRREVERSIBILE di tutte le "+count+" spese di "+name+"?\n\nSe desideri conservarne copia, scegli Annulla e scarica prima il report PDF."))return;
+ budgetResetBusy=true;$("#budgetResetMonthBtn").disabled=true;
+ try{
+   const res=await rpc("shopping_expenses_reset_month",{
+      p_list_id:workspace.id,p_token:workspace.token,p_month:month+"-01",
+      p_expected_count:count,p_expected_total:totalCents/100
+   });
+   if(expenseEditingId)resetExpenseForm();
+   lastRenderedExpenses=null;
+   await loadExpenses();
+   toast("Azzerato "+name+": "+Number(res.deleted||0)+" spese eliminate");
+ }catch(e){
+   console.error("Reset mensile:",e);
+   alert("Azzeramento non eseguito.\n"+(e.message||"Riprova dopo aver aggiornato il bilancio."));
+   await loadExpenses();
+ }finally{budgetResetBusy=false;updateBudgetMonthReset()}
+}
+function initBudgetReportUI(){
+ const current=localDay().slice(0,7);
+ $("#budgetReportMonth").value=current;
+ $("#budgetReportYear").value=current.slice(0,4);
+ $("#budgetReportQuarter").value=String(Math.floor((Number(current.slice(5,7))-1)/3)+1);
+ $("#budgetReportHalf").value=String(Number(current.slice(5,7))<=6?1:2);
+ $("#budgetReportFrom").value=current+"-01";
+ $("#budgetReportTo").value=localDay();
+ $("#budgetReportType").onchange=updateBudgetReportOptions;
+ $("#budgetReportPdfBtn").onclick=()=>createBudgetReport("pdf");
+ $("#budgetReportPrintBtn").onclick=()=>createBudgetReport("print");
+ $("#budgetResetMonthBtn").onclick=resetBudgetMonth;
+ updateBudgetReportOptions();
+}
+function updateBudgetReportOptions(){
+ const type=$("#budgetReportType").value;
+ $("#reportMonthGroup").classList.toggle("hidden",type!=="month");
+ $("#reportYearGroup").classList.toggle("hidden",type==="month"||type==="custom");
+ $("#reportQuarterGroup").classList.toggle("hidden",type!=="quarter");
+ $("#reportHalfGroup").classList.toggle("hidden",type!=="half");
+ $("#reportCustomGroup").classList.toggle("hidden",type!=="custom");
+ $("#budgetReportStatus").textContent="";
+}
+function budgetDate(y,m,day){
+ return String(y)+"-"+String(m).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+}
+function budgetMonthEnd(y,m){
+ return budgetDate(y,m,new Date(Date.UTC(y,m,0)).getUTCDate());
+}
+function budgetReportRange(){
+ const type=$("#budgetReportType").value;
+ let from,to,label;
+ if(type==="month"){
+   const month=$("#budgetReportMonth").value;
+   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error("Seleziona un mese valido");
+   const y=Number(month.slice(0,4)),m=Number(month.slice(5,7));
+   from=month+"-01";to=budgetMonthEnd(y,m);
+   label="Mensile - "+budgetMonthTitle(month);
+ }else if(type==="custom"){
+   from=$("#budgetReportFrom").value;to=$("#budgetReportTo").value;
+   label="Periodo personalizzato";
+ }else{
+   const y=Number($("#budgetReportYear").value);
+   if(!Number.isInteger(y)||y<2000||y>2100)throw Error("Inserisci un anno valido");
+   if(type==="year"){from=budgetDate(y,1,1);to=budgetDate(y,12,31);label="Annuale - "+y}
+   else if(type==="quarter"){
+     const q=Number($("#budgetReportQuarter").value);
+     if(![1,2,3,4].includes(q))throw Error("Trimestre non valido");
+     const first=3*(q-1)+1,last=first+2;
+     from=budgetDate(y,first,1);to=budgetMonthEnd(y,last);
+     label="Trimestrale - T"+q+" "+y;
+   }else if(type==="half"){
+     const sem=Number($("#budgetReportHalf").value);
+     if(![1,2].includes(sem))throw Error("Semestre non valido");
+     from=budgetDate(y,sem===1?1:7,1);
+     to=budgetMonthEnd(y,sem===1?6:12);
+     label="Semestrale - "+sem+"° semestre "+y;
+   }else throw Error("Tipo di report non valido");
+ }
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)
+    ||from>to||from<"2000-01-01"||to>"2100-12-31")throw Error("Intervallo date non valido");
+ if((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))>5*366*86400000)
+   throw Error("Il report può coprire al massimo cinque anni");
+ return {from,to,label,type};
+}
+function budgetReportSummary(data){
+ const rows=Array.isArray(data.items)?data.items.slice():[];
+ rows.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.category).localeCompare(String(b.category),"it")||String(a.title).localeCompare(String(b.title),"it"));
+ const byCategory=expenseTotals(rows,"category"),byPerson=expenseTotals(rows,"paid_by");
+ const months=new Map();
+ for(const entry of rows){
+   const key=String(entry.date).slice(0,7);
+   months.set(key,(months.get(key)||0)+amountCents(entry));
+ }
+ const byMonth=[...months].sort((a,b)=>a[0].localeCompare(b[0]));
+ return {rows,byCategory,byPerson,byMonth,totalCents:rows.reduce((a,b)=>a+amountCents(b),0)};
+}
+function reportPdfMoney(cents){
+ return new Intl.NumberFormat("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2}).format(cents/100)+" EUR";
+}
+function reportPdfText(value){
+ return String(value??"").replace(/[\u2018\u2019]/g,"'").replace(/[\u2013\u2014]/g,"-")
+   .replace(/[^\x20-\xFF]/g," ");
+}
+
 function switchTab(which){
   const ids=["current","history","places","recipes","expenses"];
   ids.forEach(id=>$("#"+id+"Panel").classList.toggle("hidden",id!==which));
@@ -1312,6 +1443,7 @@ async function nativeShare(){
 async function boot(){
   $("#needDate").value=today();$("#recipeDate").value=today();
   $("#expenseDate").value=localDay();$("#expenseMonth").value=localDay().slice(0,7);
+  initBudgetReportUI();
   $("#expensePaidBy").value=localStorage.getItem(EXPENSE_PAYER_KEY)||"";
   $("#expenseForm").addEventListener("submit",saveExpense);
   $("#expenseCancelEdit").onclick=resetExpenseForm;
