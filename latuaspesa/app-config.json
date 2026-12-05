@@ -1,7 +1,7 @@
 {
   "app_id": "latuaspesa",
   "display_name": "LaTuaSpesa",
-  "runtime_version": 4,
+  "runtime_version": 5,
   "features": [
     "shared_lists",
     "history",
@@ -16,7 +16,11 @@
     "annual_budget_archive",
     "monthly_category_bar_charts",
     "editable_expense_categories",
-    "alphabetical_shopping_items"
+    "alphabetical_shopping_items",
+    "monthly_budget_reset_double_confirm",
+    "budget_pdf_reports",
+    "printable_budget_reports",
+    "custom_budget_report_periods"
   ],
   "auth": "token_link",
   "style": "ios"
