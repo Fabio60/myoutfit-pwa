@@ -1,7 +1,7 @@
 {
   "app_id": "latuaspesa",
   "display_name": "LaTuaSpesa",
-  "runtime_version": 5,
+  "runtime_version": 6,
   "features": [
     "shared_lists",
     "history",
@@ -20,7 +20,9 @@
     "monthly_budget_reset_double_confirm",
     "budget_pdf_reports",
     "printable_budget_reports",
-    "custom_budget_report_periods"
+    "custom_budget_report_periods",
+    "family_member_monthly_bar_comparison",
+    "family_comparison_in_pdf_print_reports"
   ],
   "auth": "token_link",
   "style": "ios"
