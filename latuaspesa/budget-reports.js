@@ -6,7 +6,7 @@ function reportTableHtml(title,groups){
    +"</tbody></table>";
 }
 function reportHtmlPage(report,range){
- const s=budgetReportSummary(report);
+ const s=budgetReportSummary(report,range);
  const max=Math.max(1,...s.byMonth.map(x=>x[1]));
  const bars=s.byMonth.length
    ?s.byMonth.map(([month,cents])=>"<div class='barrow'><span>"+esc(month)+"</span><div class='track'><div style='width:"+((cents/max)*100).toFixed(2)+"%'></div></div><b>"+esc(moneyEUR(cents/100))+"</b></div>").join("")
@@ -49,7 +49,7 @@ function ensureBudgetPdfLibrary(){
  return budgetPdfLibraryPromise;
 }
 function buildBudgetPdf(report,range,jsPDF){
- const s=budgetReportSummary(report),doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+ const s=budgetReportSummary(report,range),doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
  doc.setProperties({title:"LaTuaSpesa - "+range.label,subject:"Rendiconto bilancio familiare",author:"LaTuaSpesa"});
  const left=15,right=195,usable=right-left;
  let y=17;
