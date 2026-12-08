@@ -1,4 +1,4 @@
-const CACHE="latuaspesa-v37";
+const CACHE="latuaspesa-v38";
 const ASSETS=["./manifest.json","./icon.svg","./budget-reports.js","./budget-details.js","./budget-income.js"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)))});
 self.addEventListener("activate",e=>e.waitUntil(Promise.all([
