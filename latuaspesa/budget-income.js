@@ -63,6 +63,7 @@ function renderIncomeDashboard(){
     "cashflowMonthReceived","cashflowMonthSpent","cashflowMonthNet"])$("#"+id).textContent="—";
   $("#cashflowMonthlyRows").innerHTML="";$("#cashflowMemberRows").innerHTML="";
   $("#incomeMonthList").innerHTML="";
+  updateBudgetMonthReset();
   return;
  }
  const month=$("#expenseMonth").value,expenses=budgetSnapshot.items||[],incomes=incomeSnapshot.items||[];
@@ -113,6 +114,7 @@ function renderIncomeDashboard(){
    +'</div></div>').join(""):'<div class="empty">Nessun incasso nel mese selezionato.</div>';
  $("#incomeMonthList").querySelectorAll("[data-income-edit]").forEach(b=>b.onclick=()=>beginIncomeEdit(b.dataset.incomeEdit));
  $("#incomeMonthList").querySelectorAll("[data-income-delete]").forEach(b=>b.onclick=()=>deleteIncome(b.dataset.incomeDelete));
+ updateBudgetMonthReset();
 }
 async function loadIncomeYear(silent=false){
  if(!workspace)return;
@@ -133,7 +135,11 @@ async function loadIncomeYear(silent=false){
     renderIncomeDashboard();
   }
   if(!silent)$("#incomeLoading").textContent="Sincronizzato";
- }catch(e){console.error("Incassi:",e);$("#incomeLoading").textContent="Impossibile aggiornare gli incassi: "+(e.message||"Riprova")}
+ }catch(e){
+  console.error("Incassi:",e);
+  incomeYearLoaded=null;renderIncomeDashboard();
+  $("#incomeLoading").textContent="Impossibile aggiornare gli incassi: "+(e.message||"Riprova");
+ }
  finally{incomeFetching=false;if(incomeReloadQueued){incomeReloadQueued=false;void loadIncomeYear(true)}}
 }
 function resetIncomeForm(){
