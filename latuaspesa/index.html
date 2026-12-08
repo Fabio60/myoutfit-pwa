@@ -126,6 +126,35 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 .budgetDetailRowNote{font-size:12px;color:#62646c;margin-top:3px;overflow-wrap:anywhere}
 @media(max-width:390px){.budgetDetailSummary strong{font-size:18px}.budgetDetailHeader{font-size:13px}}
 
+
+/* LaTuaSpesa v37: incassi e statistiche entrate/uscite */
+.incomeAmount{color:#16824d;font-size:17px;font-weight:800;white-space:nowrap}
+.cashflowStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.cashflowStat{background:#f4f6f9;border-radius:12px;padding:12px 8px;min-width:0}
+.cashflowStat span{display:block;color:#656e77;font-size:12px;margin-bottom:6px}
+.cashflowStat strong{font-size:clamp(12px,3.2vw,18px);font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cashflowPositive{color:#187d4d}
+.cashflowNegative{color:#ba3d35!important}
+.cashflowLabel{font-weight:800;font-size:14px;margin-top:12px}
+.cashflowLegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#686c75;margin:10px 0}
+.cashflowLegend i{width:12px;height:12px;display:inline-block;border-radius:3px;margin-right:4px;vertical-align:-2px}
+.cashflowMonthLine{border:0;border-bottom:1px solid #e8ebee;padding:9px 3px;width:100%;display:grid;grid-template-columns:30px minmax(0,1fr) 98px 87px;gap:6px;align-items:center;text-align:left;background:transparent;color:inherit;cursor:pointer}
+.cashflowMonthLine.current{background:#eff7ff;outline:1px solid #d6e5f5;border-radius:8px}
+.cashflowMonthLine>b{font-size:12px}
+.cashflowMonthBars{display:flex;flex-direction:column;gap:4px}
+.cashflowBarTrack{height:11px;border-radius:5px;background:#edf0f3;overflow:hidden}
+.cashflowBarTrack i{height:100%;display:block}
+.incomeFill{background:#2c9c6b}.expenseFill{background:#df8862}
+.cashflowMonthValues{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cashflowMonthValues>b{color:#187d4d}
+.cashflowMonthValues>span{color:#b65739}
+.cashflowMonthLine>strong{font-size:11px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cashflowMemberRow{display:grid;width:100%;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:7px;align-items:center;text-align:left;border:0;border-bottom:1px solid #e7e8ee;background:transparent;color:inherit;padding:12px 2px;cursor:pointer}
+.cashflowMemberRow>strong{font-size:13px;overflow-wrap:anywhere}
+.cashflowMemberRow>span{font-size:10px;color:#686e76;text-align:right}
+.cashflowMemberRow b{display:block;margin-top:5px;color:#1b252b;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:520px){.cashflowMonthLine{grid-template-columns:25px minmax(0,1fr) 84px 79px;gap:4px}.cashflowMonthLine>strong{font-size:10px}.cashflowMonthValues{font-size:10px}.cashflowStat{padding:10px 5px}}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -279,7 +308,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
           </div>
           <div>
             <label for="expensePaidBy">Pagato da</label>
-            <input id="expensePaidBy" class="field" required maxlength="70" placeholder="Nome familiare" autocomplete="nickname">
+            <input id="expensePaidBy" class="field" list="budgetMemberNames" required maxlength="70" placeholder="Nome familiare" autocomplete="nickname">
           </div>
         </div>
         <div style="margin-top:12px">
@@ -292,6 +321,28 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
       </form>
     </div>
 
+
+
+    <div class="card" id="incomeFormCard">
+      <div class="sectionTitle" id="incomeFormTitle">Aggiungi un incasso</div>
+      <div class="muted small" style="margin-bottom:12px">Registra stipendi, pensioni, rimborsi o altre entrate: resteranno separati dalle spese.</div>
+      <form id="incomeForm">
+        <label for="incomeTitle">Descrizione dell'incasso</label>
+        <input id="incomeTitle" class="field" required maxlength="150" placeholder="Es. Stipendio, pensione, rimborso">
+        <div class="grid2" style="margin-top:12px">
+          <div><label for="incomeAmount">Importo (€)</label><input id="incomeAmount" class="field" type="text" inputmode="decimal" placeholder="0,00" required autocomplete="off"></div>
+          <div><label for="incomeDate">Data incasso</label><input id="incomeDate" class="field" type="date" required></div>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          <div><label for="incomeReceivedBy">Incassato da</label><input id="incomeReceivedBy" class="field" list="budgetMemberNames" maxlength="70" required placeholder="Nome familiare" autocomplete="nickname"></div>
+          <div><label for="incomeNote">Note (facoltative)</label><input id="incomeNote" class="field" maxlength="1000" placeholder="Dettagli…"></div>
+        </div>
+        <div style="height:12px"></div>
+        <button id="incomeSaveBtn" class="btn full" type="submit" style="background:#218358">Registra incasso</button>
+        <button id="incomeCancelEdit" type="button" class="btn secondary full hidden" style="margin-top:8px">Annulla modifica</button>
+      </form>
+      <datalist id="budgetMemberNames"></datalist>
+    </div>
 
     <div class="card">
       <div class="sectionTitle">Bilancio familiare</div>
@@ -323,9 +374,41 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
     </div>
 
 
+
+    <div class="card" id="cashflowOverviewCard">
+      <div class="sectionTitle">Entrate · Uscite · Saldo</div>
+      <div class="muted small">Confronto per mese e familiare. Il saldo è la differenza tra incassi e spese registrati, non il saldo di un conto bancario.</div>
+      <label for="cashflowMemberFilter" style="margin-top:12px">Visualizza i dati di</label>
+      <select id="cashflowMemberFilter" class="field"><option value="">Tutti i familiari</option></select>
+      <div class="cashflowLabel">Anno selezionato</div>
+      <div class="cashflowStats">
+        <div class="cashflowStat"><span>Entrate</span><strong class="cashflowPositive" id="cashflowAnnualReceived">€ 0,00</strong></div>
+        <div class="cashflowStat"><span>Uscite</span><strong id="cashflowAnnualSpent">€ 0,00</strong></div>
+        <div class="cashflowStat"><span>Saldo netto</span><strong id="cashflowAnnualNet">€ 0,00</strong></div>
+      </div>
+      <div class="cashflowLabel">Mese selezionato</div>
+      <div class="cashflowStats">
+        <div class="cashflowStat"><span>Entrate</span><strong class="cashflowPositive" id="cashflowMonthReceived">€ 0,00</strong></div>
+        <div class="cashflowStat"><span>Uscite</span><strong id="cashflowMonthSpent">€ 0,00</strong></div>
+        <div class="cashflowStat"><span>Saldo netto</span><strong id="cashflowMonthNet">€ 0,00</strong></div>
+      </div>
+      <div class="cashflowLabel">Andamento entrate e uscite per mese</div>
+      <div class="cashflowLegend"><span><i class="incomeFill"></i>Entrate</span><span><i class="expenseFill"></i>Uscite</span><span>Ultima colonna: saldo</span></div>
+      <div id="cashflowMonthlyRows" role="group" aria-label="Entrate, uscite e saldo per mese"></div>
+      <div class="cashflowLabel">Riepilogo annuale per familiare</div>
+      <div id="cashflowMemberRows"></div>
+    </div>
+
+    <div class="card" id="incomeMonthCard">
+      <div class="sectionTitle">Incassi del mese</div>
+      <div class="muted small" id="incomeLoading" role="status"></div>
+      <div id="incomeMonthList"></div>
+      <button id="incomeRefresh" type="button" class="btn secondary full" style="margin-top:12px">Aggiorna incassi</button>
+    </div>
+
     <div class="card" id="budgetReportsCard">
       <div class="sectionTitle">Report PDF e stampa</div>
-      <div class="muted small">Esporta il bilancio con totali, categorie, familiari, andamento mensile e dettaglio delle singole spese. Adatto anche alla stampa su A4.</div>
+      <div class="muted small">Esporta entrate, uscite, saldo, confronto mensile e per familiare, oltre al dettaglio di incassi e spese. Adatto anche alla stampa su A4.</div>
       <div class="reportOptions">
         <div class="reportWide"><label for="budgetReportType">Tipo di report</label>
           <select class="field" id="budgetReportType">
@@ -356,7 +439,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
       </div>
       <div style="margin-top:12px">
         <label for="budgetDetailPayer">Familiare</label>
-        <select id="budgetDetailPayer" class="field" aria-label="Filtra le spese per familiare">
+        <select id="budgetDetailPayer" class="field" aria-label="Filtra entrate e uscite per familiare">
           <option value="">Tutti i familiari</option>
         </select>
       </div>
@@ -410,7 +493,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 
     <div class="card" id="budgetResetCard">
       <div class="sectionTitle">Azzeramento del mese</div>
-      <div class="reportWarning">Questa funzione elimina definitivamente tutte le spese del mese selezionato. Non modifica altri mesi, lo storico degli acquisti o le categorie. Prima di procedere, ti consigliamo di salvare il report PDF.</div>
+      <div class="reportWarning">Questa funzione elimina definitivamente soltanto le spese del mese selezionato. Gli incassi rimangono intatti. Non modifica altri mesi, lo storico degli acquisti o le categorie. Prima di procedere, ti consigliamo di salvare il report PDF.</div>
       <div id="budgetResetInfo" class="muted small"></div>
       <button id="budgetResetMonthBtn" type="button" class="btn danger full" style="margin-top:12px">Azzera il mese selezionato</button>
       <div class="reportSmall">Sono richieste due conferme. Gli anni archiviati sono protetti.</div>
@@ -529,6 +612,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 <div id="toast" class="toast hidden"></div>
 
 <script src="./budget-details.js"></script>
+<script src="./budget-income.js"></script>
 <script>
 const SUPABASE_URL="https://bqdwkxxdkoimqvyuuijz.supabase.co";
 const SUPABASE_KEY="sb_publishable_waNH0xJIs-giJ7YNsXV-sw_t_H_UtS5";
@@ -957,7 +1041,7 @@ function renderBudgetCategories(){
 }
 function renderBudgetYears(){
  const nowYear=Number(localDay().slice(0,4)),selected=expenseSelectedYear();
- const years=[...new Set([nowYear,nowYear-1,selected,...(budgetSnapshot.years||[]).map(Number)])]
+ const years=[...new Set([nowYear,nowYear-1,selected,...(budgetSnapshot.years||[]).map(Number),...(incomeSnapshot.years||[]).map(Number)])]
    .filter(y=>Number.isInteger(y)&&y>=2000&&y<=2100).sort((a,b)=>b-a);
  const sig=years.join(",")+":"+selected;
  if(sig!==budgetYearOptionsStamp){
@@ -976,6 +1060,7 @@ function renderBudgetYears(){
  else{help.textContent="A gennaio si apre automaticamente un nuovo periodo. Potrai archiviare il "+selected+" dal 1° gennaio "+(selected+1)+", senza perdere movimenti."}
  $("#expenseCurrentYearBtn").classList.toggle("hidden",selected===nowYear);
  $("#expenseFormCard").classList.toggle("hidden",archived);
+ $("#incomeFormCard").classList.toggle("hidden",archived);
 }
 function renderExpenses(){
  const month=$("#expenseMonth").value;
@@ -1120,6 +1205,7 @@ function renderBudgetDashboard(){
  renderBudgetChart();
  renderBudgetFamilyChart();
  updateBudgetMonthReset();
+ renderIncomeDashboard();
 }
 function selectExpenseMonth(yyyymm){
  if(yyyymm===$("#expenseMonth").value)return;
@@ -1151,6 +1237,7 @@ async function loadExpenses(silent=false){
      renderBudgetDashboard();
    }
    lastExpenseFetch=Date.now();
+   void loadIncomeYear(silent);
    if(!silent||$("#expensesLoading").textContent==="Aggiornamento in corso…"||$("#expensesLoading").textContent==="")
      $("#expensesLoading").textContent="Sincronizzato · Spazio "+workspaceCode();
  }catch(e){console.error("Bilancio:",e);$("#expensesLoading").textContent="Impossibile aggiornare il bilancio.";if(!silent)toast(e.message||"Errore di sincronizzazione")}
@@ -1605,20 +1692,21 @@ async function boot(){
   $("#needDate").value=today();$("#recipeDate").value=today();
   $("#expenseDate").value=localDay();$("#expenseMonth").value=localDay().slice(0,7);
   initBudgetReportUI();
+  initIncomeUI();
   $("#expensePaidBy").value=localStorage.getItem(EXPENSE_PAYER_KEY)||"";
   $("#expenseForm").addEventListener("submit",saveExpense);
   $("#expenseCancelEdit").onclick=resetExpenseForm;
-  $("#expensesRefresh").onclick=()=>loadExpenses();
-  $("#expenseMonth").onchange=()=>{if(expenseEditingId)resetExpenseForm();loadExpenses();syncBudgetDetailMonth()};
+  $("#expensesRefresh").onclick=()=>{void loadExpenses();void loadIncomeYear()};
+  $("#expenseMonth").onchange=()=>{if(expenseEditingId)resetExpenseForm();if(incomeEditingId)resetIncomeForm();loadExpenses();syncBudgetDetailMonth()};
   $("#expenseYear").onchange=()=>{
     const month=($("#expenseMonth").value||localDay().slice(0,7)).slice(5);
     $("#expenseMonth").value=$("#expenseYear").value+"-"+month;
-    if(expenseEditingId)resetExpenseForm();
+    if(expenseEditingId)resetExpenseForm();if(incomeEditingId)resetIncomeForm();
     lastRenderedExpenses=null;loadExpenses();syncBudgetDetailMonth();
   };
   $("#expenseCurrentYearBtn").onclick=()=>{
     const now=localDay().slice(0,7);$("#expenseMonth").value=now;
-    if(expenseEditingId)resetExpenseForm();
+    if(expenseEditingId)resetExpenseForm();if(incomeEditingId)resetIncomeForm();
     lastRenderedExpenses=null;loadExpenses();syncBudgetDetailMonth();
   };
   $("#expenseArchiveBtn").onclick=setExpenseYearArchive;

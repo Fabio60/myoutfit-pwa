@@ -7,6 +7,14 @@ function reportTableHtml(title,groups){
 }
 function reportHtmlPage(report,range){
  const s=budgetReportSummary(report,range);
+ const incomes=Array.isArray(report.incomes)?report.incomes:[];
+ const cash=cashflowPeriodData(s.rows,incomes,s.byMonth.map(row=>row[0]));
+ const cashRows=cash.months.map(m=>"<tr><td>"+esc(m.month)+"</td><td class='num'>"+esc(moneyEUR(m.received/100))+"</td>"
+   +"<td class='num'>"+esc(moneyEUR(m.spent/100))+"</td><td class='num'>"+esc(moneyEUR(m.net/100))+"</td></tr>").join("");
+ const incomeRows=incomes.length?incomes.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(e=>
+   "<tr><td>"+esc(fmtDate(e.date))+"</td><td>"+esc(e.title)
+   +(e.note?"<small>Nota: "+esc(e.note)+"</small>":"")+"</td><td>"+esc(e.received_by)
+   +"</td><td class='num'>"+esc(moneyEUR(e.amount))+"</td></tr>").join(""):"<tr><td colspan='4'>Nessun incasso nel periodo.</td></tr>";
  const max=Math.max(1,...s.byMonth.map(x=>x[1]));
  const bars=s.byMonth.length
    ?s.byMonth.map(([month,cents])=>"<div class='barrow'><span>"+esc(month)+"</span><div class='track'><div style='width:"+((cents/max)*100).toFixed(2)+"%'></div></div><b>"+esc(moneyEUR(cents/100))+"</b></div>").join("")
@@ -36,12 +44,17 @@ function reportHtmlPage(report,range){
    +".meta{border-top:1px solid #ddd;padding-top:8px;margin-top:24px;color:#8a9597;font-size:9px}@media print{a{color:inherit}}";
  return "<!doctype html><html lang='it'><head><meta charset='utf-8'><title>LaTuaSpesa - "+esc(range.label)+"</title><style>"+style+"</style></head><body>"
    +"<h1>LaTuaSpesa · Bilancio familiare</h1><p class='subtitle'>"+esc(range.label)+" · "+esc(fmtDate(range.from))+" - "+esc(fmtDate(range.to))+"</p>"
-   +"<div class='summary'><span>Spesa totale<br><strong>"+esc(moneyEUR(s.totalCents/100))+"</strong></span><span>Movimenti registrati<br><strong>"+s.rows.length+"</strong></span></div>"
+   +"<div class='summary'><span>Entrate<br><strong>"+esc(moneyEUR(cash.totalReceived/100))+"</strong></span>"
+   +"<span>Uscite<br><strong>"+esc(moneyEUR(cash.totalSpent/100))+"</strong></span>"
+   +"<span>Saldo netto<br><strong>"+esc(moneyEUR((cash.totalReceived-cash.totalSpent)/100))+"</strong></span></div>"
    +reportTableHtml("Spese per categoria",s.byCategory)
    +reportTableHtml("Spese per familiare",s.byPerson)
+   +reportTableHtml("Incassi per familiare",cash.members.map(p=>[p.name,p.received]).filter(x=>x[1]>0))
+   +"<h2>Entrate, uscite e saldo per mese</h2><table><thead><tr><th>Mese</th><th class='num'>Entrate</th><th class='num'>Uscite</th><th class='num'>Saldo</th></tr></thead><tbody>"+cashRows+"</tbody></table>"
    +"<h2>Confronto tra mesi</h2>"+bars
    +"<h2>Confronto mensile tra familiari</h2>"+familyBars
    +"<h2>Elenco analitico dei movimenti</h2><table><thead><tr><th style='width:16%'>Data</th><th style='width:31%'>Voce / nota</th><th style='width:19%'>Categoria</th><th style='width:17%'>Pagato da</th><th class='num' style='width:17%'>Importo</th></tr></thead><tbody>"+rows+"</tbody></table>"
+   +"<h2>Elenco incassi</h2><table><thead><tr><th>Data</th><th>Descrizione / nota</th><th>Incassato da</th><th class='num'>Importo</th></tr></thead><tbody>"+incomeRows+"</tbody></table>"
    +"<p class='meta'>Report generato il "+esc(new Date().toLocaleString("it-IT"))+" · LaTuaSpesa · Il documento contiene solo i movimenti registrati nel periodo selezionato.</p></body></html>";
 }
 let budgetPdfLibraryPromise=null;
@@ -60,6 +73,8 @@ function ensureBudgetPdfLibrary(){
 }
 function buildBudgetPdf(report,range,jsPDF){
  const s=budgetReportSummary(report,range),doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
+ const incomes=Array.isArray(report.incomes)?report.incomes:[];
+ const cash=cashflowPeriodData(s.rows,incomes,s.byMonth.map(row=>row[0]));
  doc.setProperties({title:"LaTuaSpesa - "+range.label,subject:"Rendiconto bilancio familiare",author:"LaTuaSpesa"});
  const left=15,right=195,usable=right-left;
  let y=17;
@@ -90,7 +105,13 @@ function buildBudgetPdf(report,range,jsPDF){
  textLine(range.label,11,true,[40,79,86]);
  textLine(fmtDate(range.from)+" - "+fmtDate(range.to),9,false,[78,96,99]);
  y=Math.max(y,53);
- textLine("TOTALE: "+reportPdfMoney(s.totalCents)+"   |   MOVIMENTI: "+s.rows.length,12,true,[21,95,107]);
+ textLine("ENTRATE: "+reportPdfMoney(cash.totalReceived)+"   |   USCITE: "+reportPdfMoney(cash.totalSpent),11,true,[21,95,107]);
+ textLine("SALDO NETTO: "+reportPdfMoney(cash.totalReceived-cash.totalSpent)+"   |   MOVIMENTI: "+(s.rows.length+incomes.length),11,true,[21,95,107]);
+ section("Entrate per familiare");groupRows(cash.members.map(p=>[p.name,p.received]).filter(x=>x[1]>0));
+ section("Entrate / uscite / saldo per mese");
+ for(const m of cash.months){
+   textLine(m.month+" | Entrate "+reportPdfMoney(m.received)+" | Uscite "+reportPdfMoney(m.spent)+" | Saldo "+reportPdfMoney(m.net),8);
+ }
  section("Totali per categoria");groupRows(s.byCategory);
  section("Totali per familiare");groupRows(s.byPerson);
  section("Andamento mensile");
@@ -157,6 +178,12 @@ function buildBudgetPdf(report,range,jsPDF){
    doc.text(reportPdfMoney(amountCents(e)),195,y,{align:"right"});
    y+=rh;doc.setDrawColor(228,235,237);doc.line(left,y-2,right,y-2);
  }
+ section("Dettaglio incassi");
+ if(!incomes.length)textLine("Nessun incasso nel periodo.",9);
+ for(const e of incomes.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)))){
+   textLine(fmtDate(e.date)+" | "+e.received_by+" | "+e.title+" | +"+reportPdfMoney(amountCents(e))
+     +(e.note?" | "+e.note:""),8);
+ }
  const pages=doc.getNumberOfPages();
  for(let page=1;page<=pages;page++){
    doc.setPage(page);doc.setDrawColor(190,207,211);doc.line(left,280,right,280);
@@ -185,25 +212,32 @@ async function createBudgetReport(mode){
  $("#budgetReportPdfBtn").disabled=true;$("#budgetReportPrintBtn").disabled=true;
  $("#budgetReportStatus").textContent="Preparazione report in corso...";
  try{
-   const data=await rpc("shopping_expenses_report",{p_list_id:workspace.id,p_token:workspace.token,p_from:range.from,p_to:range.to});
-   if(!data||!Array.isArray(data.items))throw Error("Il report non contiene dati validi");
+   const params={p_list_id:workspace.id,p_token:workspace.token,p_from:range.from,p_to:range.to};
+   const [data,incomeData]=await Promise.all([
+     rpc("shopping_expenses_report",params),rpc("shopping_incomes_report",params)
+   ]);
+   if(!data||!Array.isArray(data.items)||!incomeData||!Array.isArray(incomeData.items))
+     throw Error("Il report non contiene dati validi");
+   data.incomes=incomeData.items;
    if(selectedMember){
      data.items=budgetDetailRowsForPayer(data.items,selectedMember);
-     data.count=data.items.length;
+     data.incomes=data.incomes.filter(e=>budgetDetailKey(e.received_by)===selectedMember);
+     data.count=data.items.length+data.incomes.length;
      data.total=data.items.reduce((sum,e)=>sum+amountCents(e),0)/100;
    }
    if(mode==="print"){
      target.document.open();target.document.write(reportHtmlPage(data,range));target.document.close();
      target.focus();
      setTimeout(()=>{if(!target.closed)target.print()},350);
-     $("#budgetReportStatus").textContent="Report pronto per la stampa: "+data.items.length+" movimenti.";
+     $("#budgetReportStatus").textContent="Report pronto: "+data.items.length+" spese e "+data.incomes.length+" incassi.";
    }else{
      const jsPDF=await ensureBudgetPdfLibrary();
      const pdf=buildBudgetPdf(data,range,jsPDF);
      const suffix=selectedMember?"_"+memberName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"_").slice(0,36):"";
      const safeName="LaTuaSpesa_Bilancio_"+range.type+"_"+range.from+"_"+range.to+suffix+".pdf";
      pdf.save(safeName);
-     $("#budgetReportStatus").textContent="PDF generato: "+data.items.length+" movimenti, totale "+moneyEUR(data.total)+".";
+     $("#budgetReportStatus").textContent="PDF generato: "+data.items.length+" spese, "+data.incomes.length+" incassi; saldo "+moneyEUR(
+       data.incomes.reduce((sum,e)=>sum+amountCents(e),0)/100-data.items.reduce((sum,e)=>sum+amountCents(e),0)/100)+".";
    }
  }catch(e){
    if(target&&!target.closed)target.close();
