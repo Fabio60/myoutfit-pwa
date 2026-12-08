@@ -57,7 +57,14 @@ function renderIncomeDashboard(){
  if(!$("#cashflowOverviewCard"))return;
  const year=expenseSelectedYear(),ready=incomeYearLoaded===year;
  $("#incomeFormCard").classList.toggle("hidden",!!budgetSnapshot.archived);
- if(!ready){$("#incomeLoading").textContent="Caricamento incassi…";return}
+ if(!ready){
+  $("#incomeLoading").textContent="Caricamento incassi…";
+  for(const id of ["cashflowAnnualReceived","cashflowAnnualSpent","cashflowAnnualNet",
+    "cashflowMonthReceived","cashflowMonthSpent","cashflowMonthNet"])$("#"+id).textContent="—";
+  $("#cashflowMonthlyRows").innerHTML="";$("#cashflowMemberRows").innerHTML="";
+  $("#incomeMonthList").innerHTML="";
+  return;
+ }
  const month=$("#expenseMonth").value,expenses=budgetSnapshot.items||[],incomes=incomeSnapshot.items||[];
  fillCashflowFilters();
  const keys=Array.from({length:12},(_,i)=>year+"-"+String(i+1).padStart(2,"0"));
@@ -94,7 +101,7 @@ function renderIncomeDashboard(){
    $("#cashflowMemberFilter").value=b.dataset.cashflowMember;
    renderIncomeDashboard();
  });
- const monthRows=incomes.filter(x=>String(x.date).slice(0,7)===month).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ const monthRows=incomes.filter(x=>String(x.date).slice(0,7)===month && (!selected||cashflowKey(x.received_by)===selected)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
  $("#incomeLoading").textContent="Incassi del mese · "+monthRows.length+" moviment"+(monthRows.length===1?"o":"i");
  $("#incomeMonthList").innerHTML=monthRows.length?monthRows.map(e=>
    '<div class="expenseRow"><div class="expenseRowMain"><div class="expenseRowTitle">'+esc(e.title)+'</div>'
@@ -162,8 +169,8 @@ async function saveIncome(event){
   if(incomeEditingId)await rpc("shopping_incomes_update",{...params,p_income_id:incomeEditingId});
   else await rpc("shopping_incomes_add",{...params,p_list_id:workspace.id});
   localStorage.setItem(INCOME_PERSON_KEY,received);
-  resetIncomeForm();$("#incomeReceivedBy").value=received;
-  $("#expenseMonth").value=date.slice(0,7);syncBudgetDetailMonth();
+  $("#expenseMonth").value=date.slice(0,7);resetIncomeForm();$("#incomeReceivedBy").value=received;
+  syncBudgetDetailMonth();
   incomeLastFingerprint="";await loadExpenses();await loadIncomeYear();
   void loadBudgetCategoryDetail(true);
   toast("Incasso registrato e saldi aggiornati");
