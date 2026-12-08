@@ -1,7 +1,7 @@
 {
   "app_id": "latuaspesa",
   "display_name": "LaTuaSpesa",
-  "runtime_version": 9,
+  "runtime_version": 10,
   "features": [
     "shared_lists",
     "history",
@@ -30,7 +30,8 @@
     "monthly_income_expense_net_statistics",
     "member_income_expense_comparison",
     "cashflow_pdf_print_reports",
-    "local_light_dark_theme_per_device"
+    "local_light_dark_theme_per_device",
+    "monthly_reset_select_expenses_incomes_or_both"
   ],
   "auth": "token_link",
   "style": "ios"
