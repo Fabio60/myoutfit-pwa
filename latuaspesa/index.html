@@ -607,9 +607,15 @@ html[data-theme="dark"] #openPendingBtn{background:#fff;color:#15569b}
 
     <div class="card" id="budgetResetCard">
       <div class="sectionTitle">Azzeramento del mese</div>
-      <div class="reportWarning">Questa funzione elimina definitivamente soltanto le spese del mese selezionato. Gli incassi rimangono intatti. Non modifica altri mesi, lo storico degli acquisti o le categorie. Prima di procedere, ti consigliamo di salvare il report PDF.</div>
-      <div id="budgetResetInfo" class="muted small"></div>
-      <button id="budgetResetMonthBtn" type="button" class="btn danger full" style="margin-top:12px">Azzera il mese selezionato</button>
+      <div class="reportWarning">L'azzeramento elimina definitivamente solo i movimenti del mese e del tipo selezionati. Le altre operazioni, gli altri mesi, lo storico degli acquisti e le categorie restano intatti. Prima di procedere, salva il report PDF se vuoi conservarne una copia.</div>
+      <label for="budgetResetScope" style="margin-top:12px">Quali movimenti vuoi cancellare?</label>
+      <select id="budgetResetScope" class="field" aria-label="Movimenti da azzerare">
+        <option value="expenses" selected>Solo spese</option>
+        <option value="incomes">Solo incassi</option>
+        <option value="both">Spese e incassi</option>
+      </select>
+      <div id="budgetResetInfo" class="muted small" style="margin-top:12px" role="status"></div>
+      <button id="budgetResetMonthBtn" type="button" class="btn danger full" style="margin-top:12px">Azzera i movimenti selezionati</button>
       <div class="reportSmall">Sono richieste due conferme. Gli anni archiviati sono protetti.</div>
     </div>
 
@@ -1474,41 +1480,94 @@ function budgetMonthTitle(month){
  const [year,num]=month.split("-").map(Number);
  return new Intl.DateTimeFormat("it-IT",{month:"long",year:"numeric"}).format(new Date(year,num-1,1));
 }
+function budgetMonthIncomeRows(){
+ const month=$("#expenseMonth").value;
+ return incomeYearLoaded===expenseSelectedYear()
+   ?(incomeSnapshot.items||[]).filter(i=>String(i.date).slice(0,7)===month)
+   :null;
+}
+function budgetResetSelection(){
+ const scope=$("#budgetResetScope").value;
+ if(!["expenses","incomes","both"].includes(scope))throw Error("Selezione dei movimenti non valida");
+ const expenseRows=budgetMonthRows(),incomeRows=budgetMonthIncomeRows();
+ const includeExpenses=scope!=="incomes",includeIncomes=scope!=="expenses";
+ const expenseCount=includeExpenses?expenseRows.length:0;
+ const incomeCount=includeIncomes&&incomeRows?incomeRows.length:0;
+ const expenseCents=includeExpenses?expenseRows.reduce((s,e)=>s+amountCents(e),0):0;
+ const incomeCents=includeIncomes&&incomeRows?incomeRows.reduce((s,i)=>s+amountCents(i),0):0;
+ return {scope,includeExpenses,includeIncomes,ready:!includeIncomes||incomeRows!==null,
+  expenseCount,incomeCount,expenseCents,incomeCents};
+}
+function budgetResetDescription(sel){
+ const portions=[];
+ if(sel.includeExpenses)portions.push(sel.expenseCount+" spes"+(sel.expenseCount===1?"a":"e")+" ("+moneyEUR(sel.expenseCents/100)+")");
+ if(sel.includeIncomes)portions.push(sel.incomeCount+" incass"+(sel.incomeCount===1?"o":"i")+" ("+moneyEUR(sel.incomeCents/100)+")");
+ return portions.join(" e ");
+}
 function updateBudgetMonthReset(){
- const rows=budgetMonthRows(),locked=!!budgetSnapshot.archived;
- const btn=$("#budgetResetMonthBtn");
- const total=rows.reduce((s,e)=>s+amountCents(e),0);
- btn.disabled=locked||!rows.length;
- $("#budgetResetInfo").textContent=locked
-   ?"L'anno "+expenseSelectedYear()+" è archiviato. Per azzerare un mese devi prima riaprirlo."
-   :(rows.length+" movimenti in "+budgetMonthTitle($("#expenseMonth").value)+" · "+moneyEUR(total/100));
+ const btn=$("#budgetResetMonthBtn"),info=$("#budgetResetInfo"),locked=!!budgetSnapshot.archived;
+ const choice=budgetResetSelection(),month=$("#expenseMonth").value;
+ const hasRows=choice.expenseCount+choice.incomeCount>0;
+ btn.disabled=budgetResetBusy||locked||!choice.ready||!hasRows;
+ if(locked){
+   info.textContent="L'anno "+expenseSelectedYear()+" è archiviato. Riaprilo prima di cancellare i movimenti.";
+ }else if(!choice.ready){
+   info.textContent="Caricamento degli incassi di "+budgetMonthTitle(month)+" in corso. L'azzeramento sarà disponibile al termine.";
+ }else{
+   info.textContent=budgetMonthTitle(month)+" · Selezionati: "+budgetResetDescription(choice)
+     +(hasRows?".":" · Nessun movimento da azzerare.");
+ }
 }
 let budgetResetBusy=false;
 async function resetBudgetMonth(){
  if(!workspace||budgetResetBusy)return;
  if(budgetSnapshot.archived){toast("Impossibile azzerare un anno archiviato");return}
- const month=$("#expenseMonth").value,rows=budgetMonthRows();
- const count=rows.length,totalCents=rows.reduce((s,e)=>s+amountCents(e),0);
- if(!count){toast("Nessuna spesa nel mese selezionato");return}
- const name=budgetMonthTitle(month),sum=moneyEUR(totalCents/100);
- if(!confirm("1ª CONFERMA\n\nVuoi azzerare "+name+"?\nSaranno eliminate "+count+" spese, per un totale di "+sum+".\n\nIl bilancio degli altri mesi non sarà modificato."))return;
- if(!confirm("2ª CONFERMA - ELIMINAZIONE DEFINITIVA\n\nConfermi la cancellazione IRREVERSIBILE di tutte le "+count+" spese di "+name+"?\n\nSe desideri conservarne copia, scegli Annulla e scarica prima il report PDF."))return;
- budgetResetBusy=true;$("#budgetResetMonthBtn").disabled=true;
+ const month=$("#expenseMonth").value,selection=budgetResetSelection();
+ if(!selection.ready){toast("Attendi il caricamento degli incassi prima di azzerare");return}
+ if(selection.expenseCount+selection.incomeCount===0){toast("Nessun movimento del tipo selezionato nel mese");return}
+
+ const title=budgetMonthTitle(month),summary=budgetResetDescription(selection);
+ const scopeText=selection.scope==="expenses"?"SOLO SPESE":
+   selection.scope==="incomes"?"SOLO INCASSI":"SPESE E INCASSI";
+ if(!confirm("1ª CONFERMA\n\nMese: "+title+"\nSelezione: "+scopeText+
+  "\n\nSaranno eliminati definitivamente:\n"+summary+
+  "\n\nI movimenti non selezionati, gli altri mesi e lo storico degli acquisti resteranno intatti."))return;
+ if(!confirm("2ª CONFERMA - ELIMINAZIONE IRREVERSIBILE\n\nVuoi cancellare "+scopeText+
+  " di "+title+"?\n"+summary+
+  "\n\nSe vuoi conservarne una copia, scegli Annulla e scarica prima il report PDF."))return;
+
+ budgetResetBusy=true;
+ updateBudgetMonthReset();
  try{
-   const res=await rpc("shopping_expenses_reset_month",{
-      p_list_id:workspace.id,p_token:workspace.token,p_month:month+"-01",
-      p_expected_count:count,p_expected_total:totalCents/100
+   const result=await rpc("shopping_budget_reset_month",{
+     p_list_id:workspace.id,p_token:workspace.token,p_month:month+"-01",
+     p_scope:selection.scope,
+     p_expected_expenses_count:selection.expenseCount,
+     p_expected_expenses_total:selection.expenseCents/100,
+     p_expected_incomes_count:selection.incomeCount,
+     p_expected_incomes_total:selection.incomeCents/100
    });
-   if(expenseEditingId)resetExpenseForm();
+   if(selection.includeExpenses&&expenseEditingId)resetExpenseForm();
+   if(selection.includeIncomes&&incomeEditingId)resetIncomeForm();
    lastRenderedExpenses=null;
+   incomeLastFingerprint="";
    await loadExpenses();
+   await loadIncomeYear();
    void loadBudgetCategoryDetail(true);
-   toast("Azzerato "+name+": "+Number(res.deleted||0)+" spese eliminate");
+   const report=[];
+   if(selection.includeExpenses)report.push(Number(result.expenses_deleted||0)+" spese");
+   if(selection.includeIncomes)report.push(Number(result.incomes_deleted||0)+" incassi");
+   toast("Azzeramento completato: "+report.join(" e "));
  }catch(e){
    console.error("Reset mensile:",e);
    alert("Azzeramento non eseguito.\n"+(e.message||"Riprova dopo aver aggiornato il bilancio."));
+   lastRenderedExpenses=null;incomeLastFingerprint="";
    await loadExpenses();
- }finally{budgetResetBusy=false;updateBudgetMonthReset()}
+   await loadIncomeYear();
+ }finally{
+   budgetResetBusy=false;
+   updateBudgetMonthReset();
+ }
 }
 function initBudgetReportUI(){
  const current=localDay().slice(0,7);
@@ -1526,6 +1585,7 @@ function initBudgetReportUI(){
  $("#budgetDetailPayer").onchange=renderBudgetCategoryDetail;
  $("#budgetReportPdfBtn").onclick=()=>createBudgetReport("pdf");
  $("#budgetReportPrintBtn").onclick=()=>createBudgetReport("print");
+ $("#budgetResetScope").onchange=updateBudgetMonthReset;
  $("#budgetResetMonthBtn").onclick=resetBudgetMonth;
  updateBudgetReportOptions();
 }
