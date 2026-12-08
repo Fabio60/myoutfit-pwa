@@ -73,14 +73,15 @@ async function loadBudgetCategoryDetail(silent=false){
   budgetDetailLastFetch=Date.now();
   if(!silent)$("#budgetCategoryDetailStatus").textContent="Caricamento delle spese del periodo…";
   try{
-    const data=await rpc("shopping_expenses_report",{
-      p_list_id:workspace.id,p_token:workspace.token,p_from:range.from,p_to:range.to
-    });
+    const params={p_list_id:workspace.id,p_token:workspace.token,p_from:range.from,p_to:range.to};
+    const [data,incomeData]=await Promise.all([
+      rpc("shopping_expenses_report",params),rpc("shopping_incomes_report",params)
+    ]);
     if(currentRequest!==budgetDetailRequest)return;
     if(!data||!Array.isArray(data.items))throw Error("Dati incompleti per il periodo");
     budgetDetailSnapshot={range,items:data.items};
     budgetDetailLastFetch=Date.now();
-    budgetDetailOptions(data.items);
+    budgetDetailOptions([...data.items,...(incomeData.items||[]).map(e=>({paid_by:e.received_by}))]);
     renderBudgetCategoryDetail();
     if(!silent||$("#budgetCategoryDetailStatus").textContent.startsWith("Caricamento")||
       $("#budgetCategoryDetailStatus").textContent.startsWith("Errore"))
