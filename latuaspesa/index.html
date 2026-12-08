@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f2f2f7">
+<script>
+/* Preferenza grafica locale: indipendente dallo spazio familiare condiviso. */
+try {
+  document.documentElement.dataset.theme =
+    localStorage.getItem("latuaspesa_theme_v1")==="dark" ? "dark" : "light";
+} catch (_) {
+  document.documentElement.dataset.theme="light";
+}
+</script>
 <title>LaTuaSpesa</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon.svg">
@@ -155,6 +164,110 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
 .cashflowMemberRow b{display:block;margin-top:5px;color:#1b252b;font-size:12px;overflow-wrap:anywhere}
 @media(max-width:520px){.cashflowMonthLine{grid-template-columns:25px minmax(0,1fr) 84px 79px;gap:4px}.cashflowMonthLine>strong{font-size:10px}.cashflowMonthValues{font-size:10px}.cashflowStat{padding:10px 5px}}
 
+
+/* v38 — Tema chiaro/scuro. La preferenza e' per browser/PWA, NON per workspace. */
+.themeToggleBtn{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.themeToggleBtn #themeIcon{font-size:19px;line-height:1}
+:root[data-theme="dark"]{color-scheme:dark;background:#0b0f15;color:#f0f3f8}
+html[data-theme="dark"] body{background:#0b0f15;color:#f0f3f8}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .sheetbox{background:#1b222d;color:#eef3f8}
+html[data-theme="dark"] .sub,html[data-theme="dark"] .navBtn,
+html[data-theme="dark"] label{color:#b4bdcb}
+html[data-theme="dark"] .muted,html[data-theme="dark"] .itemMeta,
+html[data-theme="dark"] .expenseRowMeta,html[data-theme="dark"] .expenseRowNote,
+html[data-theme="dark"] .budgetHelp,html[data-theme="dark"] .budgetLegend span,
+html[data-theme="dark"] .budgetCompare,html[data-theme="dark"] .reportSmall,
+html[data-theme="dark"] .reportReady,html[data-theme="dark"] .familyAnnualPercent,
+html[data-theme="dark"] .familyInitial,html[data-theme="dark"] .familyAnnualPercent,
+html[data-theme="dark"] .familyAnnualName,html[data-theme="dark"] .cashflowLegend,
+html[data-theme="dark"] .cashflowStat span,html[data-theme="dark"] .cashflowMemberRow>span,
+html[data-theme="dark"] .budgetDetailRowInfo,html[data-theme="dark"] .budgetDetailRowNote,
+html[data-theme="dark"] .budgetDetailPeriod{color:#b1bbca}
+html[data-theme="dark"] .field,
+html[data-theme="dark"] .mini,
+html[data-theme="dark"] .btn.secondary,
+html[data-theme="dark"] .iconbtn,html[data-theme="dark"] .calNav{
+  background:#2b3442;color:#edf3ff;
+}
+html[data-theme="dark"] .field::placeholder{color:#a7b3c2;opacity:1}
+html[data-theme="dark"] .field:focus{box-shadow:0 0 0 2px #73b3ff66}
+html[data-theme="dark"] select option{background:#26303c;color:#f0f5fb}
+html[data-theme="dark"] .btn.secondary,
+html[data-theme="dark"] .mini,html[data-theme="dark"] .iconbtn,
+html[data-theme="dark"] .calNav{color:#8fbdff}
+html[data-theme="dark"] .bottomNav{
+  background:rgba(22,28,37,.98);
+  border-top:1px solid #394554;
+}
+html[data-theme="dark"] .navBtn.active{color:#8ebeff}
+html[data-theme="dark"] .swipeMain,html[data-theme="dark"] .check{background:#1b222d}
+html[data-theme="dark"] .check{border-color:#677586;color:#fff}
+html[data-theme="dark"] .check.done{background:#30b97a;border-color:#30b97a}
+html[data-theme="dark"] .pill{background:#293c55;color:#a6ceff}
+html[data-theme="dark"] .placeRow,
+html[data-theme="dark"] .itemRow,
+html[data-theme="dark"] .swipe,
+html[data-theme="dark"] .expenseRow,
+html[data-theme="dark"] .expenseSummaryItem,
+html[data-theme="dark"] .budgetCategoryRow,
+html[data-theme="dark"] .familyMonthRow,
+html[data-theme="dark"] .cashflowMonthLine,
+html[data-theme="dark"] .cashflowMemberRow{
+  border-color:#354052;
+}
+html[data-theme="dark"] .calDay{background:#2b3442;color:#f0f3f8}
+html[data-theme="dark"] .calDay.hasShop{background:#26476a;color:#c0ddff}
+html[data-theme="dark"] .calDay.selected{background:#2777da;color:#fff}
+html[data-theme="dark"] .budgetStatus{background:#193b35;color:#9be3c6}
+html[data-theme="dark"] .budgetStatus.closed{background:#42301b;color:#ffd69c}
+html[data-theme="dark"] .budgetAnnual,
+html[data-theme="dark"] .familyAnnualItem,
+html[data-theme="dark"] .budgetCompare,
+html[data-theme="dark"] .budgetDetailSummary,
+html[data-theme="dark"] .budgetDetailHeader,
+html[data-theme="dark"] .cashflowStat{background:#25303d;color:#f0f3f8}
+html[data-theme="dark"] .budgetAnnual strong,
+html[data-theme="dark"] .expensesTotal,
+html[data-theme="dark"] .budgetDetailSummary strong,
+html[data-theme="dark"] .budgetDetailPeriod{color:#8bc4ff}
+html[data-theme="dark"] .budgetDetailGroup{border-color:#394555}
+html[data-theme="dark"] .budgetDetailRow{border-color:#354052}
+html[data-theme="dark"] .budgetChartRow{color:#e5eaf2}
+html[data-theme="dark"] .budgetChartRow.current,
+html[data-theme="dark"] .familyMonthRow.current,
+html[data-theme="dark"] .cashflowMonthLine.current{background:#213b58;outline:1px solid #44658a}
+html[data-theme="dark"] .budgetChartTrack,
+html[data-theme="dark"] .familyBarTrack,
+html[data-theme="dark"] .cashflowBarTrack{background:#3a4655}
+html[data-theme="dark"] .budgetChartAmount,
+html[data-theme="dark"] .budgetDetailRowAmount,
+html[data-theme="dark"] .expenseAmount,
+html[data-theme="dark"] .cashflowMemberRow b{color:#f0f3f8}
+html[data-theme="dark"] .incomeAmount,
+html[data-theme="dark"] .cashflowPositive,
+html[data-theme="dark"] .cashflowMonthValues>b{color:#6be0ad}
+html[data-theme="dark"] .cashflowNegative{color:#ff9797!important}
+html[data-theme="dark"] .familyAnnualAmount{color:#f5f8fc}
+html[data-theme="dark"] .reportWarning{background:#422b28;color:#ffc6b8}
+html[data-theme="dark"] .reportReady{color:#9fe4ba}
+html[data-theme="dark"] .sheet{background:rgba(0,0,0,.68)}
+html[data-theme="dark"] .hero,
+html[data-theme="dark"] .blueForm{background:#15569b;color:#fff}
+html[data-theme="dark"] .blueForm label{color:#deecff}
+html[data-theme="dark"] .blueForm .field,
+html[data-theme="dark"] #goingPlaceSelect{background:#fff;color:#161b23}
+html[data-theme="dark"] .blueForm .field::placeholder{color:#586779}
+html[data-theme="dark"] .blueForm .btn,
+html[data-theme="dark"] #openPendingBtn{background:#fff;color:#15569b}
+@media(max-width:480px){
+  .themeToggleBtn #themeAction{display:none}
+  .top{gap:7px}
+  .topActions{gap:5px}
+  .topActions .iconbtn{padding:10px 11px;font-size:13px}
+}
+@media(max-width:370px){.brand{font-size:29px}}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
@@ -165,6 +278,7 @@ label{display:block;font-size:13px;color:#6e6e73;margin:0 0 6px 4px}.grid2{displ
   <div class="top">
     <div><div class="brand">LaTuaSpesa</div><div class="sub">Ricorda cosa comprare, dove e quando.</div></div>
     <div class="topActions">
+      <button class="iconbtn themeToggleBtn" id="themeToggleBtn" type="button" aria-label="Passa al tema scuro" aria-pressed="false" title="Cambia tema"><span id="themeIcon" aria-hidden="true">☾</span><span id="themeAction">Scuro</span></button>
       <button class="iconbtn" id="shareBtn">Condividi</button>
     </div>
   </div>
@@ -619,6 +733,25 @@ const SUPABASE_KEY="sb_publishable_waNH0xJIs-giJ7YNsXV-sw_t_H_UtS5";
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=s=>document.querySelector(s);
 const STORE="latuaspesa_workspace_v2";
+const THEME_STORAGE_KEY="latuaspesa_theme_v1";
+function applyAppearance(mode,persist=false){
+  const next=mode==="dark"?"dark":"light";
+  document.documentElement.dataset.theme=next;
+  const btn=document.querySelector("#themeToggleBtn");
+  if(btn){
+    btn.setAttribute("aria-pressed",next==="dark"?"true":"false");
+    btn.setAttribute("aria-label",next==="dark"?"Passa al tema chiaro":"Passa al tema scuro");
+    btn.title=next==="dark"?"Attiva sfondo bianco":"Attiva sfondo nero";
+    $("#themeIcon").textContent=next==="dark"?"☀":"☾";
+    $("#themeAction").textContent=next==="dark"?"Chiaro":"Scuro";
+  }
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.setAttribute("content",next==="dark"?"#0b0f15":"#f2f2f7");
+  if(persist){try{localStorage.setItem(THEME_STORAGE_KEY,next)}catch(_){}}
+}
+function toggleAppearance(){
+  applyAppearance(document.documentElement.dataset.theme==="dark"?"light":"dark",true);
+}
 let workspace=null,state={places:[],items:[],suggestions:[]},poll=null,activeSwipe=null,isSwiping=false,editingItemId=null,historySelectedDate=today(),historyMonth=today().slice(0,7);
 let lastRenderedShoppingState=null,shoppingFetchPromise=null,shoppingRefreshQueued=false;
 
@@ -1689,6 +1822,8 @@ async function nativeShare(){
 }
 
 async function boot(){
+  applyAppearance(document.documentElement.dataset.theme);
+  $("#themeToggleBtn").onclick=toggleAppearance;
   $("#needDate").value=today();$("#recipeDate").value=today();
   $("#expenseDate").value=localDay();$("#expenseMonth").value=localDay().slice(0,7);
   initBudgetReportUI();
